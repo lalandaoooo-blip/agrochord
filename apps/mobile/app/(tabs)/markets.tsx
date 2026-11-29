@@ -3,7 +3,7 @@ import { FlashList } from '@shopify/flash-list';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { ScreenShell } from '@/components/screen-shell';
-import { themeStyles } from '@/styles/theme-styles';
+import { useAppTheme } from '@/hooks/use-app-theme';
 
 type CategoryFilter = 'All' | 'Livestock' | 'Crops' | 'Seeds';
 
@@ -46,7 +46,13 @@ const SAMPLE_PREVIEW_ITEMS: readonly MarketPreviewItem[] = [
   },
 ];
 
+function MarketListSeparator() {
+  const { styles } = useAppTheme();
+  return <View style={styles.listSeparator} />;
+}
+
 export default function MarketsScreen() {
+  const { styles } = useAppTheme();
   const [selectedCategory, setSelectedCategory] =
     useState<CategoryFilter>('All');
 
@@ -54,33 +60,33 @@ export default function MarketsScreen() {
     selectedCategory === 'All'
       ? [...SAMPLE_PREVIEW_ITEMS]
       : SAMPLE_PREVIEW_ITEMS.filter(
-          (item) => item.category === selectedCategory,
-        );
+        (item) => item.category === selectedCategory,
+      );
 
   return (
     <ScreenShell
       header={
         <View>
-          <Text style={themeStyles.screenTitle}>Markets</Text>
-          <Text style={themeStyles.screenSubtitle}>
+          <Text style={styles.screenTitle}>Markets</Text>
+          <Text style={styles.screenSubtitle}>
             Discover livestock, crops, and seeds
           </Text>
         </View>
       }
     >
-      <View style={themeStyles.pillRow}>
+      <View style={styles.pillRow}>
         {MARKET_CATEGORIES.map((category) => {
           const isActive = category === selectedCategory;
           return (
             <Pressable
               key={category}
               onPress={() => setSelectedCategory(category)}
-              style={[themeStyles.pill, isActive ? themeStyles.pillActive : null]}
+              style={[styles.pill, isActive ? styles.pillActive : null]}
             >
               <Text
                 style={[
-                  themeStyles.pillText,
-                  isActive ? themeStyles.pillTextActive : null,
+                  styles.pillText,
+                  isActive ? styles.pillTextActive : null,
                 ]}
               >
                 {category}
@@ -90,24 +96,24 @@ export default function MarketsScreen() {
         })}
       </View>
 
-      <View style={{ minHeight: 260 }}>
+      <View style={styles.marketListContainer}>
         <FlashList
           data={visibleItems}
           keyExtractor={(item) => item.id}
           scrollEnabled={false}
-          ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+          ItemSeparatorComponent={MarketListSeparator}
           renderItem={({ item }) => (
-            <View style={themeStyles.card}>
-              <View style={themeStyles.headerRow}>
+            <View style={styles.card}>
+              <View style={styles.headerRow}>
                 <View>
-                  <Text style={themeStyles.sectionTitle}>{item.name}</Text>
-                  <Text style={themeStyles.mutedText}>
+                  <Text style={styles.sectionTitle}>{item.name}</Text>
+                  <Text style={styles.mutedText}>
                     {item.symbol} • {item.category} (Preview)
                   </Text>
                 </View>
                 <Text
                   selectable
-                  style={[themeStyles.sectionTitle, themeStyles.tabularNumber]}
+                  style={[styles.sectionTitle, styles.tabularNumber]}
                 >
                   {formatNaira(item.unitPriceKobo)}
                 </Text>
@@ -119,4 +125,3 @@ export default function MarketsScreen() {
     </ScreenShell>
   );
 }
-

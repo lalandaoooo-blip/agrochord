@@ -3,36 +3,36 @@ import { Text, View } from 'react-native';
 import { ApiStatusBadge } from '@/components/api-status-badge';
 import { ScreenShell } from '@/components/screen-shell';
 import { TabPlaceholderCard } from '@/components/tab-placeholder-card';
-import { themeStyles } from '@/styles/theme-styles';
+import { useAppTheme } from '@/hooks/use-app-theme';
 
 export default function HomeScreen() {
+  const { styles } = useAppTheme();
+
   return (
     <ScreenShell
       header={
-        <View style={themeStyles.headerRow}>
+        <View style={styles.headerRow}>
           <View>
-            <Text style={themeStyles.screenTitle}>Agrochord</Text>
-            <Text style={themeStyles.screenSubtitle}>
-              Real Agricultural Assets
-            </Text>
+            <Text style={styles.screenTitle}>Agrochord</Text>
+            <Text style={styles.screenSubtitle}>Real Agricultural Assets</Text>
           </View>
           <ApiStatusBadge />
         </View>
       }
     >
-      <View style={themeStyles.heroCard}>
-        <Text style={themeStyles.heroLabel}>Total Portfolio Value</Text>
-        <Text selectable style={themeStyles.heroAmount}>
+      <View style={styles.heroCard}>
+        <Text style={styles.heroLabel}>Total Portfolio Value</Text>
+        <Text selectable style={styles.heroAmount}>
           {formatNaira(0)}
         </Text>
-        <Text style={themeStyles.heroMetaText}>
+        <Text style={styles.heroMetaText}>
           0 active assets • Ready for Phase 1 trading
         </Text>
       </View>
 
-      <View style={themeStyles.bannerCard}>
-        <Text style={themeStyles.bannerTitle}>Tuesday Live Trading Day</Text>
-        <Text style={themeStyles.bodyText}>
+      <View style={styles.bannerCard}>
+        <Text style={styles.bannerTitle}>Tuesday Live Trading Day</Text>
+        <Text style={styles.bodyText}>
           24-hour weekly agricultural trading session entry point (Phase 3).
         </Text>
       </View>
@@ -45,4 +45,3 @@ export default function HomeScreen() {
     </ScreenShell>
   );
 }
-

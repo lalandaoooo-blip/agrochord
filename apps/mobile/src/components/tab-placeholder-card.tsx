@@ -1,5 +1,5 @@
 import { Text, View } from 'react-native';
-import { themeStyles } from '@/styles/theme-styles';
+import { useAppTheme } from '@/hooks/use-app-theme';
 
 interface TabPlaceholderCardProps {
   title: string;
@@ -12,18 +12,19 @@ export function TabPlaceholderCard({
   description,
   phaseLabel,
 }: TabPlaceholderCardProps) {
+  const { styles } = useAppTheme();
+
   return (
-    <View style={themeStyles.card}>
-      <View style={themeStyles.headerRow}>
-        <Text style={themeStyles.sectionTitle}>{title}</Text>
-        <View style={themeStyles.pill}>
-          <Text style={themeStyles.pillText}>{phaseLabel}</Text>
+    <View style={styles.card}>
+      <View style={styles.headerRow}>
+        <Text style={styles.sectionTitle}>{title}</Text>
+        <View style={styles.pill}>
+          <Text style={styles.pillText}>{phaseLabel}</Text>
         </View>
       </View>
-      <Text selectable style={themeStyles.bodyText}>
+      <Text selectable style={styles.bodyText}>
         {description}
       </Text>
     </View>
   );
 }
-

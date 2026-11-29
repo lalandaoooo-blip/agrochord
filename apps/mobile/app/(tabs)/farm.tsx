@@ -1,31 +1,33 @@
 import { Text, View } from 'react-native';
 import { ScreenShell } from '@/components/screen-shell';
 import { TabPlaceholderCard } from '@/components/tab-placeholder-card';
-import { themeStyles } from '@/styles/theme-styles';
+import { useAppTheme } from '@/hooks/use-app-theme';
 
 export default function FarmScreen() {
+  const { styles } = useAppTheme();
+
   return (
     <ScreenShell
       header={
         <View>
-          <Text style={themeStyles.screenTitle}>My Farm</Text>
-          <Text style={themeStyles.screenSubtitle}>
+          <Text style={styles.screenTitle}>My Farm</Text>
+          <Text style={styles.screenSubtitle}>
             Land capacity, growth cycles & yields
           </Text>
         </View>
       }
     >
-      <View style={themeStyles.card}>
-        <View style={themeStyles.headerRow}>
-          <Text style={themeStyles.sectionTitle}>Farmland Capacity</Text>
-          <Text style={[themeStyles.mutedText, themeStyles.tabularNumber]}>
+      <View style={styles.card}>
+        <View style={styles.headerRow}>
+          <Text style={styles.sectionTitle}>Farmland Capacity</Text>
+          <Text style={[styles.mutedText, styles.tabularNumber]}>
             0 / 0 units used
           </Text>
         </View>
-        <View style={themeStyles.progressTrack}>
-          <View style={[themeStyles.progressFill, { width: '0%' }]} />
+        <View style={styles.progressTrack}>
+          <View style={[styles.progressFill, styles.progressFillEmpty]} />
         </View>
-        <Text style={themeStyles.bodyText}>
+        <Text style={styles.bodyText}>
           Subscribe to a land plan to unlock crop purchases and monitor capacity.
         </Text>
       </View>
@@ -38,4 +40,3 @@ export default function FarmScreen() {
     </ScreenShell>
   );
 }
-

@@ -2,50 +2,52 @@ import { formatNaira } from '@agrochord/types';
 import { Pressable, Text, View } from 'react-native';
 import { ScreenShell } from '@/components/screen-shell';
 import { TabPlaceholderCard } from '@/components/tab-placeholder-card';
-import { themeStyles } from '@/styles/theme-styles';
+import { useAppTheme } from '@/hooks/use-app-theme';
 
 export default function WalletScreen() {
+  const { styles } = useAppTheme();
+
   return (
     <ScreenShell
       header={
         <View>
-          <Text style={themeStyles.screenTitle}>NGN Wallet</Text>
-          <Text style={themeStyles.screenSubtitle}>
+          <Text style={styles.screenTitle}>NGN Wallet</Text>
+          <Text style={styles.screenSubtitle}>
             Manage Naira deposits, payouts & ledger
           </Text>
         </View>
       }
     >
-      <View style={themeStyles.heroCard}>
-        <Text style={themeStyles.heroLabel}>Available Balance</Text>
-        <Text selectable style={themeStyles.heroAmount}>
+      <View style={styles.heroCard}>
+        <Text style={styles.heroLabel}>Available Balance</Text>
+        <Text selectable style={styles.heroAmount}>
           {formatNaira(0)}
         </Text>
-        <Text style={themeStyles.heroMetaText}>
+        <Text style={styles.heroMetaText}>
           Paystack & Flutterwave funding enabled in Phase 1
         </Text>
       </View>
 
-      <View style={themeStyles.buttonRow}>
+      <View style={styles.buttonRow}>
         <Pressable
           disabled
           style={[
-            themeStyles.primaryButton,
-            themeStyles.flexItem,
-            themeStyles.primaryButtonDisabled,
+            styles.primaryButton,
+            styles.flexItem,
+            styles.primaryButtonDisabled,
           ]}
         >
-          <Text style={themeStyles.primaryButtonText}>Deposit NGN</Text>
+          <Text style={styles.primaryButtonText}>Deposit NGN</Text>
         </Pressable>
         <Pressable
           disabled
           style={[
-            themeStyles.secondaryButton,
-            themeStyles.flexItem,
-            themeStyles.primaryButtonDisabled,
+            styles.secondaryButton,
+            styles.flexItem,
+            styles.primaryButtonDisabled,
           ]}
         >
-          <Text style={themeStyles.secondaryButtonText}>Withdraw</Text>
+          <Text style={styles.secondaryButtonText}>Withdraw</Text>
         </Pressable>
       </View>
 
@@ -57,4 +59,3 @@ export default function WalletScreen() {
     </ScreenShell>
   );
 }
-

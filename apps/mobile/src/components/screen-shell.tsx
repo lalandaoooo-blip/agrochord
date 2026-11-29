@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { themeStyles } from '@/styles/theme-styles';
+import { useAppTheme } from '@/hooks/use-app-theme';
 
 interface ScreenShellProps {
   children: ReactNode;
@@ -9,11 +9,13 @@ interface ScreenShellProps {
 }
 
 export function ScreenShell({ children, header }: ScreenShellProps) {
+  const { styles } = useAppTheme();
+
   return (
-    <SafeAreaView style={themeStyles.safeArea} edges={['top']}>
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={themeStyles.scrollContent}
+        contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
         {header ? <View>{header}</View> : null}
@@ -22,4 +24,3 @@ export function ScreenShell({ children, header }: ScreenShellProps) {
     </SafeAreaView>
   );
 }
-

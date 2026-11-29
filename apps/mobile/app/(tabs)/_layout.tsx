@@ -1,4 +1,3 @@
-import { AGROCHORD_LIGHT_COLORS } from '@agrochord/design-tokens';
 import { Tabs } from 'expo-router';
 import {
   BarChart3,
@@ -7,18 +6,18 @@ import {
   Sprout,
   Wallet,
 } from 'lucide-react-native';
+import { useAppTheme } from '@/hooks/use-app-theme';
 
 export default function TabsLayout() {
+  const { colors, styles } = useAppTheme();
+
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: AGROCHORD_LIGHT_COLORS.primary,
-        tabBarInactiveTintColor: AGROCHORD_LIGHT_COLORS.textMuted,
-        tabBarStyle: {
-          backgroundColor: AGROCHORD_LIGHT_COLORS.surface,
-          borderTopColor: AGROCHORD_LIGHT_COLORS.border,
-        },
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textMuted,
+        tabBarStyle: styles.tabBar,
       }}
     >
       <Tabs.Screen
@@ -63,4 +62,3 @@ export default function TabsLayout() {
     </Tabs>
   );
 }
-
