@@ -1,0 +1,173 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  INVESTOR
+  B2B_BUYER
+  ADMIN
+  FARM_OPS
+}
+
+enum KycStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum AssetCategory {
+  LIVESTOCK
+  CROP
+  SEED
+}
+
+enum LedgerDirection {
+  DEBIT
+  CREDIT
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  EXPIRED
+  CANCELLED
+}
+
+enum HoldingStatus {
+  ACTIVE_GROWING
+  MATURED
+  LISTED_FOR_SALE
+  PROCESSING_REQUESTED
+  DELIVERY_REQUESTED
+  SOLD
+  DELIVERED
+}
+
+model User {
+  id                String             @id @default(cuid())
+  email             String             @unique
+  phoneNumber       String?            @unique
+  passwordHash      String
+  firstName         String
+  lastName          String
+  role              UserRole           @default(INVESTOR)
+  kycStatus         KycStatus          @default(UNVERIFIED)
+  isActive          Boolean            @default(true)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  wallet            Wallet?
+  landSubscriptions LandSubscription[]
+  holdings          AssetHolding[]
+}
+
+model Wallet {
+  id                   String        @id @default(cuid())
+  userId               String        @unique
+  currency             String        @default("NGN")
+  availableBalanceKobo BigInt        @default(0)
+  lockedBalanceKobo    BigInt        @default(0)
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+  user                 User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ledgerEntries        LedgerEntry[]
+}
+
+model LedgerTransaction {
+  id          String        @id @default(cuid())
+  reference   String        @unique
+  description String
+  metadata    Json?
+  createdAt   DateTime      @default(now())
+  entries     LedgerEntry[]
+}
+
+model LedgerEntry {
+  id               String            @id @default(cuid())
+  transactionId    String
+  walletId         String
+  direction        LedgerDirection
+  amountKobo       BigInt
+  balanceAfterKobo BigInt
+  createdAt        DateTime          @default(now())
+  transaction      LedgerTransaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  wallet           Wallet            @relation(fields: [walletId], references: [id], onDelete: Restrict)
+
+  @@index([walletId, createdAt])
+}
+
+model LandPlan {
+  id                 String             @id @default(cuid())
+  slug               String             @unique
+  name               String
+  totalCapacityUnits Int
+  priceKobo          BigInt
+  durationDays       Int
+  isActive           Boolean            @default(true)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  subscriptions      LandSubscription[]
+}
+
+model LandSubscription {
+  id                 String             @id @default(cuid())
+  userId             String
+  landPlanId         String
+  status             SubscriptionStatus @default(ACTIVE)
+  totalCapacityUnits Int
+  usedCapacityUnits  Int                @default(0)
+  startsAt           DateTime           @default(now())
+  expiresAt          DateTime
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  landPlan           LandPlan           @relation(fields: [landPlanId], references: [id], onDelete: Restrict)
+  holdings           AssetHolding[]
+
+  @@index([userId, status])
+}
+
+model Asset {
+  id                   String         @id @default(cuid())
+  symbol               String         @unique
+  name                 String
+  category             AssetCategory
+  description          String
+  imageUrl             String
+  unitPriceKobo        BigInt
+  insuranceRateBps     Int
+  requiredLandUnits    Int            @default(0)
+  maturityDays         Int
+  supportsRecurringYield Boolean      @default(false)
+  availableUnits       Int
+  isActive             Boolean        @default(true)
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+  holdings             AssetHolding[]
+}
+
+model AssetHolding {
+  id                  String            @id @default(cuid())
+  userId              String
+  assetId             String
+  landSubscriptionId  String?
+  quantity            Int
+  allocatedLandUnits  Int               @default(0)
+  purchasePriceKobo   BigInt
+  insurancePaidKobo   BigInt
+  status              HoldingStatus     @default(ACTIVE_GROWING)
+  purchasedAt         DateTime          @default(now())
+  estimatedMaturityAt DateTime
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  user                User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  asset               Asset             @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  landSubscription    LandSubscription? @relation(fields: [landSubscriptionId], references: [id], onDelete: Restrict)
+
+  @@index([userId, status])
+}
+

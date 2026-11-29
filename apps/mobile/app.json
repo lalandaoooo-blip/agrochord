@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "Agrochord",
+    "slug": "agrochord",
+    "version": "0.0.1",
+    "scheme": "agrochord",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.agrochord.app"
+    },
+    "android": {
+      "package": "com.agrochord.app",
+      "edgeToEdgeEnabled": true
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
+

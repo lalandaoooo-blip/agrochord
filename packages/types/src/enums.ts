@@ -1,0 +1,47 @@
+export enum UserRole {
+  INVESTOR = 'INVESTOR',
+  B2B_BUYER = 'B2B_BUYER',
+  ADMIN = 'ADMIN',
+  FARM_OPS = 'FARM_OPS',
+}
+
+export enum KycStatus {
+  UNVERIFIED = 'UNVERIFIED',
+  PENDING = 'PENDING',
+  VERIFIED = 'VERIFIED',
+  REJECTED = 'REJECTED',
+}
+
+export enum AssetCategory {
+  LIVESTOCK = 'LIVESTOCK',
+  CROP = 'CROP',
+  SEED = 'SEED',
+}
+
+export enum HoldingStatus {
+  ACTIVE_GROWING = 'ACTIVE_GROWING',
+  MATURED = 'MATURED',
+  LISTED_FOR_SALE = 'LISTED_FOR_SALE',
+  PROCESSING_REQUESTED = 'PROCESSING_REQUESTED',
+  DELIVERY_REQUESTED = 'DELIVERY_REQUESTED',
+  SOLD = 'SOLD',
+  DELIVERED = 'DELIVERED',
+}
+
+export enum FulfillmentType {
+  SELL = 'SELL',
+  PROCESSING = 'PROCESSING',
+  PHYSICAL_DELIVERY = 'PHYSICAL_DELIVERY',
+}
+
+export enum LedgerDirection {
+  DEBIT = 'DEBIT',
+  CREDIT = 'CREDIT',
+}
+
+export enum SubscriptionStatus {
+  ACTIVE = 'ACTIVE',
+  EXPIRED = 'EXPIRED',
+  CANCELLED = 'CANCELLED',
+}
+
