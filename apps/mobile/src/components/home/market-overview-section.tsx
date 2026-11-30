@@ -136,7 +136,14 @@ export function MarketOverviewSection({ items }: MarketOverviewSectionProps) {
         {items.map((item) => (
           <Pressable
             key={item.id}
-            onPress={() => router.navigate('/markets')}
+            onPress={() =>
+              router.push({
+                pathname: '/asset/[id]',
+                params: {
+                  id: item.id === 'farmland' ? 'land-standard' : item.id,
+                },
+              })
+            }
             style={marketStyles.assetCard}
           >
             <Image

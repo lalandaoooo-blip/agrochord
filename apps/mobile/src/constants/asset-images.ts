@@ -8,6 +8,7 @@ export type AssetImageKey =
   | 'asset-layer-hens'
   | 'asset-maize'
   | 'asset-farmland'
+  | 'asset-fish-farming'
   | 'hub-my-farm'
   | 'hub-tuesday-live'
   | 'hub-wallet'
@@ -23,6 +24,7 @@ export const ASSET_IMAGES: Record<AssetImageKey, ImageRequireSource> = {
   'asset-layer-hens': require('../../assets/images/asset-layer-hens.jpg'),
   'asset-maize': require('../../assets/images/asset-maize.jpg'),
   'asset-farmland': require('../../assets/images/asset-farmland.jpg'),
+  'asset-fish-farming': require('../../assets/images/asset-fish-farming.jpg'),
   'hub-my-farm': require('../../assets/images/hub-my-farm.jpg'),
   'hub-tuesday-live': require('../../assets/images/hub-tuesday-live.jpg'),
   'hub-wallet': require('../../assets/images/hub-wallet.jpg'),
