@@ -1,47 +1,83 @@
-import { formatNaira } from '@agrochord/types';
-import { Text, View } from 'react-native';
-import { ApiStatusBadge } from '@/components/api-status-badge';
-import { ScreenShell } from '@/components/screen-shell';
-import { TabPlaceholderCard } from '@/components/tab-placeholder-card';
-import { useAppTheme } from '@/hooks/use-app-theme';
+import {
+  AGROCHORD_SPACING,
+  type AgrochordThemeColors,
+} from '@agrochord/design-tokens';
+import { StatusBar } from 'expo-status-bar';
+import { ScrollView, View } from 'react-native';
+import { FeaturedAssetCarousel } from '@/components/home/featured-asset-carousel';
+import { HoldingsPreviewSection } from '@/components/home/holdings-preview-section';
+import {
+  HomePortfolioHero,
+  HomeTopBar,
+} from '@/components/home/home-portfolio-header';
+import { MarketOverviewSection } from '@/components/home/market-overview-section';
+import { QuickActionsRow } from '@/components/home/quick-actions-row';
+import { useThemedStyles } from '@/hooks/use-app-theme';
+import { useHomeDashboard } from '@/hooks/use-home-dashboard';
+
+function createHomeScreenStyles(colors: AgrochordThemeColors) {
+  return {
+    screenContainer: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    scrollContent: {
+      paddingBottom: AGROCHORD_SPACING.xxl + 10,
+      gap: AGROCHORD_SPACING.md + 2,
+    },
+    bodySection: {
+      paddingHorizontal: AGROCHORD_SPACING.md,
+      gap: AGROCHORD_SPACING.lg,
+    },
+  };
+}
 
 export default function HomeScreen() {
-  const { styles } = useAppTheme();
+  const homeStyles = useThemedStyles(createHomeScreenStyles);
+  const {
+    dashboard,
+    activeSnapshot,
+    isBalanceHidden,
+    toggleBalanceVisibility,
+    selectedTimeframe,
+    cycleTimeframe,
+    activeFeaturedIndex,
+    setActiveFeaturedIndex,
+  } = useHomeDashboard();
 
   return (
-    <ScreenShell
-      header={
-        <View style={styles.headerRow}>
-          <View>
-            <Text style={styles.screenTitle}>Agrochord</Text>
-            <Text style={styles.screenSubtitle}>Real Agricultural Assets</Text>
-          </View>
-          <ApiStatusBadge />
-        </View>
-      }
-    >
-      <View style={styles.heroCard}>
-        <Text style={styles.heroLabel}>Total Portfolio Value</Text>
-        <Text selectable style={styles.heroAmount}>
-          {formatNaira(0)}
-        </Text>
-        <Text style={styles.heroMetaText}>
-          0 active assets • Ready for Phase 1 trading
-        </Text>
-      </View>
-
-      <View style={styles.bannerCard}>
-        <Text style={styles.bannerTitle}>Tuesday Live Trading Day</Text>
-        <Text style={styles.bodyText}>
-          24-hour weekly agricultural trading session entry point (Phase 3).
-        </Text>
-      </View>
-
-      <TabPlaceholderCard
-        title="Portfolio & Quick Actions"
-        description="Deposit NGN, subscribe to farmland capacity, and buy insured livestock, crops, and seeds."
-        phaseLabel="Phase 1–2"
+    <View style={homeStyles.screenContainer}>
+      <StatusBar style="light" />
+      <HomeTopBar
+        unreadNotificationsCount={dashboard.unreadNotificationsCount}
       />
-    </ScreenShell>
+
+      <ScrollView
+        contentContainerStyle={homeStyles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <HomePortfolioHero
+          snapshot={activeSnapshot}
+          selectedTimeframe={selectedTimeframe}
+          isBalanceHidden={isBalanceHidden}
+          onToggleBalance={toggleBalanceVisibility}
+          onCycleTimeframe={cycleTimeframe}
+        />
+
+        <View style={homeStyles.bodySection}>
+          <QuickActionsRow />
+
+          <FeaturedAssetCarousel
+            slides={dashboard.featuredSlides}
+            activeIndex={activeFeaturedIndex}
+            onChangeIndex={setActiveFeaturedIndex}
+          />
+
+          <MarketOverviewSection items={dashboard.marketOverview} />
+
+          <HoldingsPreviewSection holdings={dashboard.holdings} />
+        </View>
+      </ScrollView>
+    </View>
   );
 }
