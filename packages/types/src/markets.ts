@@ -1,8 +1,33 @@
 import type { KoboAmount } from './money';
 
-export type MarketCategoryTab = 'All' | 'Livestock' | 'Crops' | 'Land';
+export type MarketCategoryTab =
+  | 'All'
+  | 'Livestock'
+  | 'Crops'
+  | 'Plantations'
+  | 'Land';
 
 export type MarketAssetCategory = Exclude<MarketCategoryTab, 'All'>;
+
+export type MarketAssetSubcategory =
+  | 'Farm Livestock'
+  | 'Poultry'
+  | 'Aquaculture'
+  | 'Micro-Livestock & Bees'
+  | 'Grains & Legumes'
+  | 'Roots, Tubers & Spices'
+  | 'Vegetables & Fruits'
+  | 'Fodder & Feed'
+  | 'Perennial Trees'
+  | 'Farmland Plots';
+
+export type MarketSortOption =
+  | 'featured'
+  | 'price_asc'
+  | 'price_desc'
+  | 'change_desc';
+
+export type MarketRiskLevel = 'Low Risk' | 'Medium Risk' | 'High Risk';
 
 export type MarketAssetImageKey =
   | 'holding-cattle-herd'
@@ -23,6 +48,8 @@ export interface MarketAssetRow {
   symbol: string;
   name: string;
   category: MarketAssetCategory;
+  subcategory: MarketAssetSubcategory;
+  riskLevel: MarketRiskLevel;
   unitPriceKobo: KoboAmount;
   changePercent: number;
   imageKey: MarketAssetImageKey;
@@ -33,6 +60,10 @@ export interface MarketAssetRow {
   landAreaSqm?: number;
   landCapacityUnits?: number;
   requiredLandUnits?: number;
+  treesPerUnit?: number;
+  unitAreaSqm?: number;
+  isCoreLaunch?: boolean;
+  regionTag?: string;
 }
 
 export interface MarketsScreenData {

@@ -67,6 +67,14 @@ function createOutcomesStyles(colors: AgrochordThemeColors) {
       color: colors.textSecondary,
       textAlign: 'center' as const,
     },
+    slaFooter: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs,
+      lineHeight: 16,
+      color: colors.textSecondary,
+      paddingTop: AGROCHORD_SPACING.xxs,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
+    },
   };
 }
 
@@ -116,6 +124,11 @@ export function PossibleOutcomesCard({
           <Text style={outcomeStyles.outcomeLabel}>Loss Event</Text>
         </View>
       </View>
+
+      <Text style={outcomeStyles.slaFooter}>
+        Loss events are refunded to your wallet within 7 business days via
+        insurance and the Agrochord reserve fund.
+      </Text>
     </View>
   );
 }

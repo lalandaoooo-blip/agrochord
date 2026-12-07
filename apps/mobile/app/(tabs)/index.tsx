@@ -11,7 +11,6 @@ import {
   HomeTopBar,
 } from '@/components/home/home-portfolio-header';
 import { MarketOverviewSection } from '@/components/home/market-overview-section';
-import { QuickActionsRow } from '@/components/home/quick-actions-row';
 import { useThemedStyles } from '@/hooks/use-app-theme';
 import { useHomeDashboard } from '@/hooks/use-home-dashboard';
 
@@ -65,8 +64,6 @@ export default function HomeScreen() {
         />
 
         <View style={homeStyles.bodySection}>
-          <QuickActionsRow />
-
           <FeaturedAssetCarousel
             slides={dashboard.featuredSlides}
             activeIndex={activeFeaturedIndex}

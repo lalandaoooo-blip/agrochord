@@ -1,13 +1,31 @@
 import type { MarketAssetCategory, MarketAssetImageKey } from './markets';
 import type { KoboAmount } from './money';
 
-export type CheckoutMethod = 'quantity' | 'amount' | 'subscription';
+export type CheckoutMethod =
+  | 'quantity'
+  | 'amount'
+  | 'subscription'
+  | 'plantation_lease';
 
 export type LandSubscriptionPeriodMonths = 1 | 6 | 12;
 
 export interface LandSubscriptionOption {
   months: LandSubscriptionPeriodMonths;
   label: string;
+}
+
+export type PlantationLeasePeriodYears = 1 | 2 | 3;
+
+export interface PlantationLeaseOption {
+  years: PlantationLeasePeriodYears;
+  label: string;
+}
+
+export interface PlantationLeasePerk {
+  id: string;
+  iconKey: 'trees' | 'yield' | 'renewal';
+  title: string;
+  subtitle: string;
 }
 
 export type CostBreakdownIconKey =
@@ -59,4 +77,16 @@ export interface OrderReceipt {
   paymentMethodLabel: string;
   headline: string;
   confirmationMessage: string;
+}
+
+export type SellMethod = 'market' | 'custom' | 'bulk' | 'process' | 'deliver';
+
+export type DeliveryTier = 'standard' | 'express';
+
+export interface ProcessingProductOption {
+  id: string;
+  name: string;
+  subtitle: string;
+  flatFeeKobo: KoboAmount;
+  turnaroundLabel: string;
 }

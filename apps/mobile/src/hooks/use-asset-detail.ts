@@ -2,9 +2,13 @@ import type {
   AssetChartTimeframe,
   AssetDetailData,
   AssetDetailTab,
+  AssetTimeframeSeries,
+  MarketAssetRow,
+  PriceAlertDirection,
   PriceSourceWeight,
 } from '@agrochord/types';
 import { useState } from 'react';
+import { MARKET_CATALOG_ASSETS } from '@/data/market-catalog';
 
 export const ASSET_CHART_TIMEFRAMES: readonly AssetChartTimeframe[] = [
   '1D',
@@ -29,6 +33,7 @@ const ASSET_DETAIL_CATALOG: Record<string, AssetDetailData> = {
     name: 'Premium Cattle',
     tagline: 'High-yield beef & dairy cattle investment',
     category: 'Livestock',
+    subcategory: 'Farm Livestock',
     imageKey: 'holding-cattle-herd',
     riskLevel: 'Low Risk',
     unitPriceKobo: 12_000_000,
@@ -117,6 +122,7 @@ const ASSET_DETAIL_CATALOG: Record<string, AssetDetailData> = {
     name: 'Layer Hens',
     tagline: 'Point-of-lay poultry with recurring egg yields',
     category: 'Livestock',
+    subcategory: 'Poultry',
     imageKey: 'asset-layer-hens',
     riskLevel: 'Low Risk',
     unitPriceKobo: 1_250_000,
@@ -198,6 +204,7 @@ const ASSET_DETAIL_CATALOG: Record<string, AssetDetailData> = {
     name: 'Maize',
     tagline: 'Cultivated hybrid yellow maize on managed plots',
     category: 'Crops',
+    subcategory: 'Grains & Legumes',
     imageKey: 'asset-maize',
     riskLevel: 'Low Risk',
     unitPriceKobo: 8_500_000,
@@ -282,6 +289,7 @@ const ASSET_DETAIL_CATALOG: Record<string, AssetDetailData> = {
     name: 'Fish Farming',
     tagline: 'Managed catfish & tilapia aquaculture batch',
     category: 'Livestock',
+    subcategory: 'Aquaculture',
     imageKey: 'asset-fish-farming',
     riskLevel: 'Medium Risk',
     unitPriceKobo: 7_500_000,
@@ -356,6 +364,7 @@ const ASSET_DETAIL_CATALOG: Record<string, AssetDetailData> = {
     name: 'Starter Plot',
     tagline: 'Entry farmland subscription for small crop portfolios',
     category: 'Land',
+    subcategory: 'Farmland Plots',
     imageKey: 'asset-farmland',
     riskLevel: 'Low Risk',
     unitPriceKobo: 500_000,
@@ -434,6 +443,7 @@ const ASSET_DETAIL_CATALOG: Record<string, AssetDetailData> = {
     name: 'Standard Plot',
     tagline: 'Most popular farmland subscription for multi-crop mixing',
     category: 'Land',
+    subcategory: 'Farmland Plots',
     imageKey: 'asset-farmland',
     riskLevel: 'Low Risk',
     unitPriceKobo: 900_000,
@@ -448,7 +458,7 @@ const ASSET_DETAIL_CATALOG: Record<string, AssetDetailData> = {
     landCapacityUnits: 10,
     plantableExamples: [
       'Up to 10 Maize units',
-      'Mix Maize, Cassava & Tree Crops',
+      'Mix Maize, Cassava & Seasonal Crops',
     ],
     priceUpdatedDate: 'Nov 30, 2026',
     priceUpdatedTime: '9:41 AM',
@@ -515,6 +525,7 @@ const ASSET_DETAIL_CATALOG: Record<string, AssetDetailData> = {
     name: 'Large Plot',
     tagline: 'High-capacity farmland plot for serious crop diversification',
     category: 'Land',
+    subcategory: 'Farmland Plots',
     imageKey: 'asset-farmland',
     riskLevel: 'Low Risk',
     unitPriceKobo: 1_600_000,
@@ -529,7 +540,7 @@ const ASSET_DETAIL_CATALOG: Record<string, AssetDetailData> = {
     landCapacityUnits: 20,
     plantableExamples: [
       'Up to 20 Maize units',
-      'Supports Tree Crop + Seasonal mixes',
+      'Supports Root, Grain & Vegetable mixes',
     ],
     priceUpdatedDate: 'Nov 30, 2026',
     priceUpdatedTime: '9:41 AM',
@@ -590,20 +601,405 @@ const ASSET_DETAIL_CATALOG: Record<string, AssetDetailData> = {
     ],
     ctaLabel: 'Subscribe Now',
   },
+  'palm-tree': {
+    id: 'palm-tree',
+    symbol: 'PALM',
+    name: 'Palm Tree',
+    tagline: 'Mature oil & kernel palm plantation leased by unit (1–3 yrs)',
+    category: 'Plantations',
+    subcategory: 'Perennial Trees',
+    imageKey: 'asset-farmland',
+    riskLevel: 'Low Risk',
+    unitPriceKobo: 18_000_000,
+    priceSuffix: '/yr',
+    cycleValue: '1–3 Years',
+    cycleLabel: 'Lease Term',
+    returnValue: '5 Trees',
+    returnLabel: 'Per Unit',
+    locationValue: 'Edo Estate',
+    locationLabel: 'Location',
+    treesPerUnit: 5,
+    unitAreaSqm: 350,
+    earlyExitPolicy:
+      'Resell remaining lease to other investors (fee shown first)',
+    priceUpdatedDate: 'Nov 30, 2026',
+    priceUpdatedTime: '9:41 AM',
+    priceUpdateBadge: 'Real-Time',
+    priceComposition: STANDARD_PRICE_COMPOSITION,
+    seriesByTimeframe: {
+      '1D': {
+        changePercent: 1.2,
+        changeAmountKobo: 210_000,
+        highKobo: 18_120_000,
+        lowKobo: 17_750_000,
+        points: [177, 178, 178.4, 179.2, 180],
+      },
+      '1W': {
+        changePercent: 3.8,
+        changeAmountKobo: 660_000,
+        highKobo: 18_120_000,
+        lowKobo: 17_340_000,
+        points: [173.4, 174.6, 176.0, 177.2, 178.9, 180],
+      },
+      '1M': {
+        changePercent: 9.2,
+        changeAmountKobo: 1_515_000,
+        highKobo: 18_120_000,
+        lowKobo: 16_480_000,
+        points: [164.8, 167.2, 169.5, 172.0, 175.4, 177.8, 180],
+      },
+      '3M': {
+        changePercent: 15.6,
+        changeAmountKobo: 2_430_000,
+        highKobo: 18_120_000,
+        lowKobo: 15_570_000,
+        points: [155.7, 160.2, 164.0, 168.8, 172.5, 176.4, 180],
+      },
+      '1Y': {
+        changePercent: 24.1,
+        changeAmountKobo: 3_495_000,
+        highKobo: 18_120_000,
+        lowKobo: 14_500_000,
+        points: [145.0, 151.0, 157.5, 163.0, 169.5, 174.8, 180],
+      },
+      All: {
+        changePercent: 33.0,
+        changeAmountKobo: 4_460_000,
+        highKobo: 18_120_000,
+        lowKobo: 13_540_000,
+        points: [135.4, 143.0, 151.2, 159.4, 167.0, 174.2, 180],
+      },
+    },
+    auditTrail: [
+      {
+        id: 'palm-1',
+        timestampLabel: 'Today · 9:41 AM',
+        previousPriceKobo: 17_340_000,
+        updatedPriceKobo: 18_000_000,
+        reason: 'Crude palm oil & kernel off-take contracts revised upward',
+      },
+      {
+        id: 'palm-2',
+        timestampLabel: 'Nov 24 · 11:00 AM',
+        previousPriceKobo: 16_850_000,
+        updatedPriceKobo: 17_340_000,
+        reason: 'Edo Estate fresh fruit bunch yield benchmark updated',
+      },
+    ],
+    ctaLabel: 'Lease Plantation',
+  },
+  cashew: {
+    id: 'cashew',
+    symbol: 'CSHW',
+    name: 'Cashew',
+    tagline: 'Established export-grade cashew orchard leased by unit',
+    category: 'Plantations',
+    subcategory: 'Perennial Trees',
+    imageKey: 'asset-farmland',
+    riskLevel: 'Low Risk',
+    unitPriceKobo: 15_000_000,
+    priceSuffix: '/yr',
+    cycleValue: '1–3 Years',
+    cycleLabel: 'Lease Term',
+    returnValue: '8 Trees',
+    returnLabel: 'Per Unit',
+    locationValue: 'Kogi Estate',
+    locationLabel: 'Location',
+    treesPerUnit: 8,
+    unitAreaSqm: 500,
+    earlyExitPolicy:
+      'Resell remaining lease to other investors (fee shown first)',
+    priceUpdatedDate: 'Nov 30, 2026',
+    priceUpdatedTime: '9:41 AM',
+    priceUpdateBadge: 'Real-Time',
+    priceComposition: STANDARD_PRICE_COMPOSITION,
+    seriesByTimeframe: {
+      '1D': {
+        changePercent: 0.9,
+        changeAmountKobo: 134_000,
+        highKobo: 15_090_000,
+        lowKobo: 14_820_000,
+        points: [148.2, 148.6, 149.1, 149.5, 150],
+      },
+      '1W': {
+        changePercent: 3.1,
+        changeAmountKobo: 451_000,
+        highKobo: 15_090_000,
+        lowKobo: 14_540_000,
+        points: [145.4, 146.5, 147.2, 148.3, 149.1, 150],
+      },
+      '1M': {
+        changePercent: 7.9,
+        changeAmountKobo: 1_098_000,
+        highKobo: 15_090_000,
+        lowKobo: 13_900_000,
+        points: [139.0, 141.2, 143.0, 145.4, 147.1, 148.8, 150],
+      },
+      '3M': {
+        changePercent: 13.8,
+        changeAmountKobo: 1_818_000,
+        highKobo: 15_090_000,
+        lowKobo: 13_180_000,
+        points: [131.8, 134.5, 138.0, 141.2, 144.6, 147.8, 150],
+      },
+      '1Y': {
+        changePercent: 21.5,
+        changeAmountKobo: 2_654_000,
+        highKobo: 15_090_000,
+        lowKobo: 12_340_000,
+        points: [123.4, 128.0, 132.5, 137.0, 142.0, 146.2, 150],
+      },
+      All: {
+        changePercent: 28.4,
+        changeAmountKobo: 3_317_000,
+        highKobo: 15_090_000,
+        lowKobo: 11_680_000,
+        points: [116.8, 122.4, 128.0, 134.2, 139.8, 145.1, 150],
+      },
+    },
+    auditTrail: [
+      {
+        id: 'cshw-1',
+        timestampLabel: 'Today · 9:41 AM',
+        previousPriceKobo: 14_549_000,
+        updatedPriceKobo: 15_000_000,
+        reason: 'Raw cashew nut export parity strengthened in Kogi corridor',
+      },
+    ],
+    ctaLabel: 'Lease Plantation',
+  },
 };
 
+function buildScaledSeries(
+  unitPriceKobo: number,
+  monthlyChangePercent: number,
+  sparklinePoints: readonly number[],
+): Record<AssetChartTimeframe, AssetTimeframeSeries> {
+  const basePoints =
+    sparklinePoints.length > 0 ? sparklinePoints : [12, 14, 15, 17, 18, 20];
+
+  const makeEntry = (multiplier: number): AssetTimeframeSeries => {
+    const percent = Number((monthlyChangePercent * multiplier).toFixed(1));
+    const changeAmountKobo = Math.round(
+      unitPriceKobo * (percent / (100 + percent)),
+    );
+    const lowKobo = Math.max(100, unitPriceKobo - Math.abs(changeAmountKobo));
+    const highKobo = Math.round(unitPriceKobo * 1.015);
+    return {
+      changePercent: percent,
+      changeAmountKobo,
+      highKobo,
+      lowKobo,
+      points: basePoints,
+    };
+  };
+
+  return {
+    '1D': makeEntry(0.18),
+    '1W': makeEntry(0.45),
+    '1M': makeEntry(1),
+    '3M': makeEntry(1.85),
+    '1Y': makeEntry(2.9),
+    All: makeEntry(3.6),
+  };
+}
+
+function buildDetailFromCatalogAsset(row: MarketAssetRow): AssetDetailData {
+  const locationByCategory = (() => {
+    if (row.regionTag) {
+      return row.regionTag;
+    }
+    if (row.category === 'Plantations') {
+      return 'Ondo / Edo';
+    }
+    if (row.category === 'Crops') {
+      return 'Kaduna Belt';
+    }
+    if (row.subcategory === 'Aquaculture') {
+      return 'Ogun Pond';
+    }
+    return 'Oyo Farm';
+  })();
+
+  if (row.category === 'Plantations') {
+    const trees = row.treesPerUnit ?? 5;
+    const areaSqm = row.unitAreaSqm ?? 400;
+    return {
+      id: row.id,
+      symbol: row.symbol,
+      name: row.name,
+      tagline: `Established ${row.name.toLowerCase()} plantation leased by unit (${trees} trees)`,
+      category: row.category,
+      subcategory: row.subcategory,
+      imageKey: row.imageKey,
+      riskLevel: 'Low Risk',
+      unitPriceKobo: row.unitPriceKobo,
+      priceSuffix: '/yr',
+      cycleValue: '1–3 Years',
+      cycleLabel: 'Lease Term',
+      returnValue: `${trees} Trees`,
+      returnLabel: 'Per Unit',
+      locationValue: locationByCategory,
+      locationLabel: 'Location',
+      treesPerUnit: trees,
+      unitAreaSqm: areaSqm,
+      regionTag: row.regionTag,
+      earlyExitPolicy:
+        'Resell remaining lease to other investors (fee shown first)',
+      priceUpdatedDate: 'Nov 30, 2026',
+      priceUpdatedTime: '9:41 AM',
+      priceUpdateBadge: 'Real-Time',
+      priceComposition: STANDARD_PRICE_COMPOSITION,
+      seriesByTimeframe: buildScaledSeries(
+        row.unitPriceKobo,
+        row.changePercent,
+        row.sparklinePoints,
+      ),
+      auditTrail: [
+        {
+          id: `${row.id}-audit-1`,
+          timestampLabel: 'Today · 9:41 AM',
+          previousPriceKobo: Math.round(row.unitPriceKobo * 0.96),
+          updatedPriceKobo: row.unitPriceKobo,
+          reason: `${row.name} annual estate valuation & yield projection updated`,
+        },
+      ],
+      ctaLabel: 'Lease Plantation',
+    };
+  }
+
+  if (row.category === 'Crops') {
+    const landUnits = row.requiredLandUnits ?? 1;
+    const cycleDisplay = row.subtitle?.split('·')[0]?.trim() ?? '4–6 Months';
+    return {
+      id: row.id,
+      symbol: row.symbol,
+      name: row.name,
+      tagline: `Managed ${row.name.toLowerCase()} cultivation (${row.subcategory})`,
+      category: row.category,
+      subcategory: row.subcategory,
+      imageKey: row.imageKey,
+      riskLevel: 'Low Risk',
+      unitPriceKobo: row.unitPriceKobo,
+      cycleValue: cycleDisplay,
+      cycleLabel: 'Cycle',
+      returnValue: `${landUnits} LU / unit`,
+      returnLabel: 'Land Need',
+      locationValue: locationByCategory,
+      locationLabel: 'Location',
+      requiredLandUnits: landUnits,
+      userFreeLandUnits: 4,
+      userTotalLandUnits: 10,
+      regionTag: row.regionTag,
+      priceUpdatedDate: 'Nov 30, 2026',
+      priceUpdatedTime: '9:41 AM',
+      priceUpdateBadge: 'Real-Time',
+      priceComposition: STANDARD_PRICE_COMPOSITION,
+      seriesByTimeframe: buildScaledSeries(
+        row.unitPriceKobo,
+        row.changePercent,
+        row.sparklinePoints,
+      ),
+      auditTrail: [
+        {
+          id: `${row.id}-audit-1`,
+          timestampLabel: 'Today · 9:41 AM',
+          previousPriceKobo: Math.round(row.unitPriceKobo * 0.96),
+          updatedPriceKobo: row.unitPriceKobo,
+          reason: `AFEX & NCX ${row.name.toLowerCase()} spot benchmark updated`,
+        },
+      ],
+      ctaLabel: 'Invest Now',
+    };
+  }
+
+  const cycleDisplay = row.subtitle?.split('·')[0]?.trim() ?? '5–6 Months';
+  const riskLevel =
+    row.subcategory === 'Aquaculture' || row.regionTag?.includes('Niche')
+      ? 'Medium Risk'
+      : 'Low Risk';
+
+  return {
+    id: row.id,
+    symbol: row.symbol,
+    name: row.name,
+    tagline: `Managed ${row.name.toLowerCase()} unit (${row.subcategory})`,
+    category: row.category,
+    subcategory: row.subcategory,
+    imageKey: row.imageKey,
+    riskLevel,
+    unitPriceKobo: row.unitPriceKobo,
+    cycleValue: cycleDisplay,
+    cycleLabel: 'Cycle',
+    returnValue: '15–22%',
+    returnLabel: 'Est. Return',
+    locationValue: locationByCategory,
+    locationLabel: 'Location',
+    regionTag: row.regionTag,
+    priceUpdatedDate: 'Nov 30, 2026',
+    priceUpdatedTime: '9:41 AM',
+    priceUpdateBadge: 'Real-Time',
+    priceComposition: STANDARD_PRICE_COMPOSITION,
+    seriesByTimeframe: buildScaledSeries(
+      row.unitPriceKobo,
+      row.changePercent,
+      row.sparklinePoints,
+    ),
+    auditTrail: [
+      {
+        id: `${row.id}-audit-1`,
+        timestampLabel: 'Today · 9:41 AM',
+        previousPriceKobo: Math.round(row.unitPriceKobo * 0.96),
+        updatedPriceKobo: row.unitPriceKobo,
+        reason: `Internal farm sales & analyst desk benchmark updated for ${row.name}`,
+      },
+    ],
+    ctaLabel: 'Invest Now',
+  };
+}
+
 export function getAssetDetailById(assetId: string): AssetDetailData {
-  return ASSET_DETAIL_CATALOG[assetId] ?? ASSET_DETAIL_CATALOG.cattle!;
+  const curatedDetail = ASSET_DETAIL_CATALOG[assetId];
+  if (curatedDetail) {
+    return curatedDetail;
+  }
+
+  if (assetId === 'catfish') {
+    return {
+      ...ASSET_DETAIL_CATALOG['fish-farming']!,
+      id: 'catfish',
+      symbol: 'CFSH',
+      name: 'Catfish',
+      tagline: 'Managed catfish aquaculture batch',
+    };
+  }
+
+  const catalogMatch = MARKET_CATALOG_ASSETS.find(
+    (item) => item.id === assetId,
+  );
+  if (catalogMatch) {
+    return buildDetailFromCatalogAsset(catalogMatch);
+  }
+
+  return ASSET_DETAIL_CATALOG.cattle!;
 }
 
 export function useAssetDetail(assetId: string) {
+  const asset = getAssetDetailById(assetId);
+  const defaultTargetNaira = String(
+    Math.round((asset.unitPriceKobo / 100) * 1.05),
+  );
+
   const [activeTab, setActiveTab] = useState<AssetDetailTab>('overview');
   const [selectedTimeframe, setSelectedTimeframe] =
     useState<AssetChartTimeframe>('1M');
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [isPriceAlertEnabled, setIsPriceAlertEnabled] = useState(false);
+  const [priceAlertTargetNaira, setPriceAlertTargetNaira] =
+    useState<string>(defaultTargetNaira);
+  const [priceAlertDirection, setPriceAlertDirection] =
+    useState<PriceAlertDirection>('above');
 
-  const asset = getAssetDetailById(assetId);
   const activeSeries = asset.seriesByTimeframe[selectedTimeframe];
 
   const toggleBookmark = () => {
@@ -612,6 +1008,10 @@ export function useAssetDetail(assetId: string) {
 
   const togglePriceAlert = () => {
     setIsPriceAlertEnabled((previous) => !previous);
+  };
+
+  const updatePriceAlertTarget = (rawText: string) => {
+    setPriceAlertTargetNaira(rawText.replace(/[^0-9]/g, ''));
   };
 
   return {
@@ -625,5 +1025,9 @@ export function useAssetDetail(assetId: string) {
     toggleBookmark,
     isPriceAlertEnabled,
     togglePriceAlert,
+    priceAlertTargetNaira,
+    updatePriceAlertTarget,
+    priceAlertDirection,
+    setPriceAlertDirection,
   };
 }

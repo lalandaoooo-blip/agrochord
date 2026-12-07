@@ -1,0 +1,188 @@
+import {
+  AGROCHORD_RADII,
+  AGROCHORD_SPACING,
+  AGROCHORD_TYPOGRAPHY,
+  type AgrochordThemeColors,
+} from '@agrochord/design-tokens';
+import {
+  formatNaira,
+  type HoldingPerformanceSeries,
+  type HoldingPerformanceTimeframe,
+} from '@agrochord/types';
+import { ArrowUpRight } from 'lucide-react-native';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { SparklineChart } from '@/components/sparkline-chart';
+import { useAppTheme, useThemedStyles } from '@/hooks/use-app-theme';
+import { HOLDING_PERFORMANCE_TIMEFRAMES } from '@/hooks/use-holding-detail';
+
+interface HoldingPerformanceCardProps {
+  activePerformance: HoldingPerformanceSeries;
+  selectedTimeframe: HoldingPerformanceTimeframe;
+  onSelectTimeframe: (timeframe: HoldingPerformanceTimeframe) => void;
+}
+
+function createPerformanceCardStyles(colors: AgrochordThemeColors) {
+  return {
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: AGROCHORD_RADII.xl,
+      borderCurve: 'continuous' as const,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: AGROCHORD_SPACING.md,
+      gap: AGROCHORD_SPACING.md,
+      boxShadow: '0 2px 10px rgba(16, 61, 43, 0.05)',
+    },
+    cardTitle: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.md + 1,
+      lineHeight: AGROCHORD_TYPOGRAPHY.lineHeights.md,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
+      color: colors.textPrimary,
+    },
+    middleRow: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      justifyContent: 'space-between' as const,
+      gap: AGROCHORD_SPACING.sm,
+    },
+    statsColumn: {
+      flex: 1,
+      gap: 2,
+    },
+    percentRow: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      gap: 4,
+    },
+    percentValue: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xxl + 2,
+      lineHeight: 32,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
+      color: colors.success,
+      fontVariant: [...AGROCHORD_TYPOGRAPHY.tabularNums],
+      letterSpacing: -0.4,
+    },
+    amountGain: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.sm + 1,
+      lineHeight: AGROCHORD_TYPOGRAPHY.lineHeights.sm,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.semibold,
+      color: colors.success,
+      fontVariant: [...AGROCHORD_TYPOGRAPHY.tabularNums],
+      paddingLeft: 26,
+    },
+    subtitleCaption: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs + 1,
+      lineHeight: AGROCHORD_TYPOGRAPHY.lineHeights.xs + 2,
+      color: colors.textSecondary,
+      paddingLeft: 26,
+    },
+    chartContainer: {
+      alignItems: 'flex-end' as const,
+      justifyContent: 'center' as const,
+    },
+    timeframeRow: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      gap: AGROCHORD_SPACING.xs,
+    },
+    timeframePill: {
+      flex: 1,
+      paddingVertical: AGROCHORD_SPACING.xs + 2,
+      borderRadius: AGROCHORD_RADII.pill,
+      backgroundColor: colors.surfaceSecondary,
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
+    },
+    timeframePillActive: {
+      backgroundColor: colors.primary,
+    },
+    timeframeLabel: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs + 1,
+      lineHeight: AGROCHORD_TYPOGRAPHY.lineHeights.xs + 1,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.semibold,
+      color: colors.textPrimary,
+    },
+    timeframeLabelActive: {
+      color: colors.textOnPrimary,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
+    },
+  };
+}
+
+export function HoldingPerformanceCard({
+  activePerformance,
+  selectedTimeframe,
+  onSelectTimeframe,
+}: HoldingPerformanceCardProps) {
+  const { width: windowWidth } = useWindowDimensions();
+  const { colors } = useAppTheme();
+  const perfStyles = useThemedStyles(createPerformanceCardStyles);
+
+  const chartWidth =
+    windowWidth > 0
+      ? Math.min(168, Math.max(120, Math.round(windowWidth * 0.38)))
+      : 146;
+
+  return (
+    <View style={perfStyles.card}>
+      <Text style={perfStyles.cardTitle}>Performance</Text>
+
+      <View style={perfStyles.middleRow}>
+        <View style={perfStyles.statsColumn}>
+          <View style={perfStyles.percentRow}>
+            <ArrowUpRight
+              color={colors.success}
+              size={22}
+              strokeWidth={2.6}
+            />
+            <Text style={perfStyles.percentValue}>
+              +{activePerformance.changePercent.toFixed(1)}%
+            </Text>
+          </View>
+          <Text style={perfStyles.amountGain}>
+            (+{formatNaira(activePerformance.changeAmountKobo).replace('.00', '')}
+            )
+          </Text>
+          <Text style={perfStyles.subtitleCaption}>vs purchase price</Text>
+        </View>
+
+        <View style={perfStyles.chartContainer}>
+          <SparklineChart
+            points={activePerformance.points}
+            width={chartWidth}
+            height={74}
+            strokeColor={colors.success}
+            strokeWidth={2.6}
+            showAreaFill
+            showEndDot
+          />
+        </View>
+      </View>
+
+      <View style={perfStyles.timeframeRow}>
+        {HOLDING_PERFORMANCE_TIMEFRAMES.map((timeframe) => {
+          const isActive = timeframe === selectedTimeframe;
+          return (
+            <Pressable
+              key={timeframe}
+              onPress={() => onSelectTimeframe(timeframe)}
+              style={[
+                perfStyles.timeframePill,
+                isActive ? perfStyles.timeframePillActive : null,
+              ]}
+            >
+              <Text
+                style={[
+                  perfStyles.timeframeLabel,
+                  isActive ? perfStyles.timeframeLabelActive : null,
+                ]}
+              >
+                {timeframe}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}

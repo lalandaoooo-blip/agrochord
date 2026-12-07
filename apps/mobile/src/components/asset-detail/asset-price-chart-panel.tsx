@@ -9,9 +9,17 @@ import {
   type AssetDetailData,
   type AssetTimeframeSeries,
   formatNaira,
+  type PriceAlertDirection,
 } from '@agrochord/types';
 import { BellRing } from 'lucide-react-native';
-import { Pressable, Switch, Text, useWindowDimensions, View } from 'react-native';
+import {
+  Pressable,
+  Switch,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { SparklineChart } from '@/components/sparkline-chart';
 import { useAppTheme, useThemedStyles } from '@/hooks/use-app-theme';
 import { ASSET_CHART_TIMEFRAMES } from '@/hooks/use-asset-detail';
@@ -23,6 +31,10 @@ interface AssetPriceChartPanelProps {
   onSelectTimeframe: (timeframe: AssetChartTimeframe) => void;
   isPriceAlertEnabled: boolean;
   onTogglePriceAlert: () => void;
+  priceAlertTargetNaira: string;
+  onChangePriceAlertTarget: (rawText: string) => void;
+  priceAlertDirection: PriceAlertDirection;
+  onSelectPriceAlertDirection: (direction: PriceAlertDirection) => void;
 }
 
 function createPriceChartStyles(colors: AgrochordThemeColors) {
@@ -121,6 +133,9 @@ function createPriceChartStyles(colors: AgrochordThemeColors) {
       borderWidth: 1,
       borderColor: colors.border,
       padding: AGROCHORD_SPACING.md,
+      gap: AGROCHORD_SPACING.sm,
+    },
+    alertTopRow: {
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
       gap: AGROCHORD_SPACING.sm,
@@ -138,6 +153,58 @@ function createPriceChartStyles(colors: AgrochordThemeColors) {
       fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs,
       color: colors.textSecondary,
     },
+    alertConfigRow: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      gap: AGROCHORD_SPACING.xs,
+      paddingTop: AGROCHORD_SPACING.xxs,
+    },
+    directionPill: {
+      paddingHorizontal: AGROCHORD_SPACING.sm,
+      paddingVertical: 7,
+      borderRadius: AGROCHORD_RADII.pill,
+      backgroundColor: colors.surfaceSecondary,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    directionPillActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    directionText: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.semibold,
+      color: colors.textSecondary,
+    },
+    directionTextActive: {
+      color: colors.textOnPrimary,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
+    },
+    targetInputWrap: {
+      flex: 1,
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: AGROCHORD_RADII.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: AGROCHORD_SPACING.sm,
+      height: 36,
+      gap: 4,
+    },
+    targetCurrency: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.sm,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
+      color: colors.textSecondary,
+    },
+    targetInput: {
+      flex: 1,
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.sm,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
+      color: colors.textPrimary,
+      fontVariant: [...AGROCHORD_TYPOGRAPHY.tabularNums],
+      paddingVertical: 0,
+    },
   };
 }
 
@@ -148,6 +215,10 @@ export function AssetPriceChartPanel({
   onSelectTimeframe,
   isPriceAlertEnabled,
   onTogglePriceAlert,
+  priceAlertTargetNaira,
+  onChangePriceAlertTarget,
+  priceAlertDirection,
+  onSelectPriceAlertDirection,
 }: AssetPriceChartPanelProps) {
   const { width: windowWidth } = useWindowDimensions();
   const { colors, isDark } = useAppTheme();
@@ -160,6 +231,11 @@ export function AssetPriceChartPanel({
 
   const isPositive = activeSeries.changePercent >= 0;
   const strokeColor = isPositive ? colors.success : colors.error;
+  const parsedAlertNumber = Number.parseInt(priceAlertTargetNaira || '0', 10);
+  const formattedAlertPreview =
+    parsedAlertNumber > 0
+      ? formatNaira(parsedAlertNumber * 100).replace('.00', '')
+      : '₦0';
 
   return (
     <View style={chartStyles.container}>
@@ -236,25 +312,85 @@ export function AssetPriceChartPanel({
       </View>
 
       <View style={chartStyles.alertCard}>
-        <BellRing
-          color={isDark ? colors.accent : colors.brandForest}
-          size={20}
-        />
-        <View style={chartStyles.alertTextWrap}>
-          <Text style={chartStyles.alertTitle}>Price Alert</Text>
-          <Text style={chartStyles.alertSubtitle}>
-            Notify me when {asset.name} moves ±5%
-          </Text>
+        <View style={chartStyles.alertTopRow}>
+          <BellRing
+            color={isDark ? colors.accent : colors.brandForest}
+            size={20}
+          />
+          <View style={chartStyles.alertTextWrap}>
+            <Text style={chartStyles.alertTitle}>Price Alert</Text>
+            <Text style={chartStyles.alertSubtitle}>
+              Tell me when {asset.name} goes {priceAlertDirection}{' '}
+              {formattedAlertPreview}
+            </Text>
+          </View>
+          <Switch
+            value={isPriceAlertEnabled}
+            onValueChange={onTogglePriceAlert}
+            trackColor={{
+              false: colors.surfaceSecondary,
+              true: colors.success,
+            }}
+            thumbColor={colors.surface}
+          />
         </View>
-        <Switch
-          value={isPriceAlertEnabled}
-          onValueChange={onTogglePriceAlert}
-          trackColor={{
-            false: colors.surfaceSecondary,
-            true: colors.success,
-          }}
-          thumbColor={colors.surface}
-        />
+
+        <View style={chartStyles.alertConfigRow}>
+          <Pressable
+            onPress={() => onSelectPriceAlertDirection('above')}
+            style={[
+              chartStyles.directionPill,
+              priceAlertDirection === 'above'
+                ? chartStyles.directionPillActive
+                : null,
+            ]}
+          >
+            <Text
+              style={[
+                chartStyles.directionText,
+                priceAlertDirection === 'above'
+                  ? chartStyles.directionTextActive
+                  : null,
+              ]}
+            >
+              Above
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => onSelectPriceAlertDirection('below')}
+            style={[
+              chartStyles.directionPill,
+              priceAlertDirection === 'below'
+                ? chartStyles.directionPillActive
+                : null,
+            ]}
+          >
+            <Text
+              style={[
+                chartStyles.directionText,
+                priceAlertDirection === 'below'
+                  ? chartStyles.directionTextActive
+                  : null,
+              ]}
+            >
+              Below
+            </Text>
+          </Pressable>
+
+          <View style={chartStyles.targetInputWrap}>
+            <Text style={chartStyles.targetCurrency}>₦</Text>
+            <TextInput
+              value={priceAlertTargetNaira}
+              onChangeText={onChangePriceAlertTarget}
+              keyboardType="number-pad"
+              placeholder="Target price"
+              placeholderTextColor={colors.textMuted}
+              style={chartStyles.targetInput}
+              maxLength={9}
+            />
+          </View>
+        </View>
       </View>
     </View>
   );

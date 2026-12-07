@@ -5,20 +5,26 @@ import {
   type AgrochordThemeColors,
   type ResolvedTheme,
 } from '@agrochord/design-tokens';
-import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { X } from 'lucide-react-native';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { memo, useCallback, useEffect, useRef } from 'react';
+import {
+  Animated,
+  BackHandler,
+  Easing,
+  Pressable,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { HubOrbSvg, type HubSvgIconKey } from '@/components/hub-orb-svg';
-import { ASSET_IMAGES, type AssetImageKey } from '@/constants/asset-images';
 import { useAppTheme, useThemedStyles } from '@/hooks/use-app-theme';
 
 interface HubMenuItem {
   slug: string;
   label: string;
-  imageKey?: AssetImageKey;
-  svgKey?: HubSvgIconKey;
+  svgKey: HubSvgIconKey;
+  orbIndex: number;
   archOffset?: 'down';
 }
 
@@ -31,18 +37,21 @@ const TOP_ROW_ITEMS: readonly HubMenuItem[] = [
   {
     slug: 'my-farm',
     label: 'My Farm',
-    imageKey: 'hub-my-farm',
+    svgKey: 'my-farm',
+    orbIndex: 0,
     archOffset: 'down',
   },
   {
-    slug: 'tuesday-live',
-    label: 'Tuesday Live',
-    imageKey: 'hub-tuesday-live',
+    slug: 'shop',
+    label: 'Shop',
+    svgKey: 'shop',
+    orbIndex: 1,
   },
   {
     slug: 'wallet',
     label: 'Wallet',
-    imageKey: 'hub-wallet',
+    svgKey: 'wallet',
+    orbIndex: 2,
     archOffset: 'down',
   },
 ];
@@ -52,11 +61,13 @@ const MIDDLE_ROW_ITEMS: readonly HubMenuItem[] = [
     slug: 'land-plans',
     label: 'Land Plans',
     svgKey: 'land-plans',
+    orbIndex: 3,
   },
   {
     slug: 'live-feed',
-    label: 'Live Feed',
-    imageKey: 'hub-live-feed',
+    label: 'Community',
+    svgKey: 'live-feed',
+    orbIndex: 4,
   },
 ];
 
@@ -64,18 +75,21 @@ const BOTTOM_ROW_ITEMS: readonly HubMenuItem[] = [
   {
     slug: 'breeding',
     label: 'Breeding',
-    imageKey: 'hub-breeding',
+    svgKey: 'breeding',
+    orbIndex: 5,
   },
   {
     slug: 'price-alerts',
     label: 'Price Alerts',
-    imageKey: 'hub-price-alerts',
+    svgKey: 'price-alerts',
+    orbIndex: 6,
     archOffset: 'down',
   },
   {
     slug: 'b2b-bulk',
     label: 'B2B Bulk',
     svgKey: 'b2b-bulk',
+    orbIndex: 7,
   },
 ];
 
@@ -88,12 +102,18 @@ function createHubMenuStyles(
   const isDark = mode === 'dark';
 
   return {
-    overlay: {
-      flex: 1,
+    overlayRoot: {
+      position: 'absolute' as const,
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      zIndex: 100,
+      elevation: 100,
       justifyContent: 'flex-end' as const,
       backgroundColor: isDark
         ? 'rgba(0, 0, 0, 0.78)'
-        : 'rgba(9, 47, 32, 0.58)',
+        : 'rgba(9, 47, 32, 0.48)',
       paddingHorizontal: AGROCHORD_SPACING.sm,
     },
     backdropDismissArea: {
@@ -146,17 +166,15 @@ function createHubMenuStyles(
       width: ORB_IMAGE_SIZE,
       height: ORB_IMAGE_SIZE,
       borderRadius: ORB_IMAGE_SIZE / 2,
-      backgroundColor: colors.brandForest,
+      backgroundColor: isDark ? colors.brandForest : '#EAF3E2',
       alignItems: 'center' as const,
       justifyContent: 'center' as const,
       overflow: 'hidden' as const,
       borderWidth: 1.5,
-      borderColor: isDark ? colors.border : colors.surfaceSecondary,
-      boxShadow: '0 6px 14px rgba(9, 47, 32, 0.2)',
-    },
-    orbImage: {
-      width: ORB_IMAGE_SIZE,
-      height: ORB_IMAGE_SIZE,
+      borderColor: isDark ? colors.border : '#CEE0C1',
+      boxShadow: isDark
+        ? '0 6px 14px rgba(0, 0, 0, 0.32)'
+        : '0 6px 14px rgba(16, 61, 43, 0.12)',
     },
     orbLabel: {
       fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs,
@@ -199,75 +217,261 @@ function createHubMenuStyles(
   };
 }
 
-export function CenterHubMenu({ visible, onClose }: CenterHubMenuProps) {
-  const router = useRouter();
-  const { colors } = useAppTheme();
-  const menuStyles = useThemedStyles(createHubMenuStyles);
+type HubMenuStyles = ReturnType<typeof createHubMenuStyles>;
 
-  const handleSelectItem = (slug: string) => {
-    onClose();
-    router.push({
-      pathname: '/hub/[feature]',
-      params: { feature: slug },
-    });
+interface HubOrbTileProps {
+  item: HubMenuItem;
+  mode: ResolvedTheme;
+  visible: boolean;
+  styles: Readonly<HubMenuStyles>;
+  onSelect: (slug: string) => void;
+}
+
+const HubOrbTile = memo(function HubOrbTile({
+  item,
+  mode,
+  visible,
+  styles,
+  onSelect,
+}: HubOrbTileProps) {
+  const entranceScale = useRef(new Animated.Value(0.84)).current;
+  const pressScale = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    if (!visible) {
+      entranceScale.setValue(0.84);
+      return;
+    }
+
+    const popAnimation = Animated.sequence([
+      Animated.delay(item.orbIndex * 22),
+      Animated.spring(entranceScale, {
+        toValue: 1,
+        speed: 22,
+        bounciness: 8,
+        useNativeDriver: true,
+      }),
+    ]);
+
+    popAnimation.start();
+    return () => {
+      popAnimation.stop();
+    };
+  }, [entranceScale, item.orbIndex, visible]);
+
+  const handlePressIn = () => {
+    Animated.spring(pressScale, {
+      toValue: 0.92,
+      speed: 30,
+      bounciness: 4,
+      useNativeDriver: true,
+    }).start();
   };
 
-  const renderOrbItem = (item: HubMenuItem) => (
-    <Pressable
-      key={item.slug}
-      onPress={() => handleSelectItem(item.slug)}
+  const handlePressOut = () => {
+    Animated.spring(pressScale, {
+      toValue: 1,
+      speed: 24,
+      bounciness: 8,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  return (
+    <Animated.View
       style={[
-        menuStyles.orbItemPressable,
-        item.archOffset === 'down' ? menuStyles.orbArchDownOffset : null,
+        item.archOffset === 'down' ? styles.orbArchDownOffset : null,
+        { transform: [{ scale: entranceScale }] },
       ]}
     >
-      <View style={menuStyles.orbCircle}>
-        {item.imageKey ? (
-          <Image
-            source={ASSET_IMAGES[item.imageKey]}
-            style={menuStyles.orbImage}
-            contentFit="cover"
-          />
-        ) : item.svgKey ? (
-          <HubOrbSvg kind={item.svgKey} size={ORB_IMAGE_SIZE} />
-        ) : null}
-      </View>
-      <Text style={menuStyles.orbLabel} numberOfLines={2}>
-        {item.label}
-      </Text>
-    </Pressable>
+      <Pressable
+        onPress={() => onSelect(item.slug)}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        style={styles.orbItemPressable}
+      >
+        <Animated.View
+          style={[styles.orbCircle, { transform: [{ scale: pressScale }] }]}
+        >
+          <HubOrbSvg kind={item.svgKey} size={ORB_IMAGE_SIZE} mode={mode} />
+        </Animated.View>
+        <Text style={styles.orbLabel} numberOfLines={2}>
+          {item.label}
+        </Text>
+      </Pressable>
+    </Animated.View>
+  );
+});
+
+export function CenterHubMenu({ visible, onClose }: CenterHubMenuProps) {
+  const router = useRouter();
+  const { colors, mode } = useAppTheme();
+  const menuStyles = useThemedStyles(createHubMenuStyles);
+
+  const overlayOpacity = useRef(new Animated.Value(0)).current;
+  const sheetTranslateY = useRef(new Animated.Value(36)).current;
+  const silentCloseRef = useRef(false);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (visible) {
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+      silentCloseRef.current = false;
+
+      Animated.parallel([
+        Animated.timing(overlayOpacity, {
+          toValue: 1,
+          duration: 150,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.spring(sheetTranslateY, {
+          toValue: 0,
+          speed: 22,
+          bounciness: 5,
+          useNativeDriver: true,
+        }),
+      ]).start();
+      return;
+    }
+
+    if (silentCloseRef.current) {
+      silentCloseRef.current = false;
+      overlayOpacity.setValue(0);
+      sheetTranslateY.setValue(28);
+      return;
+    }
+
+    Animated.parallel([
+      Animated.timing(overlayOpacity, {
+        toValue: 0,
+        duration: 110,
+        easing: Easing.in(Easing.quad),
+        useNativeDriver: true,
+      }),
+      Animated.timing(sheetTranslateY, {
+        toValue: 28,
+        duration: 110,
+        easing: Easing.in(Easing.quad),
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [overlayOpacity, sheetTranslateY, visible]);
+
+  useEffect(() => {
+    if (!visible) {
+      return;
+    }
+
+    const backSubscription = BackHandler.addEventListener(
+      'hardwareBackPress',
+      () => {
+        onClose();
+        return true;
+      },
+    );
+
+    return () => {
+      backSubscription.remove();
+    };
+  }, [onClose, visible]);
+
+  const handleSelectItem = useCallback(
+    (slug: string) => {
+      if (slug === 'my-farm') {
+        router.push({ pathname: '/land/manage' });
+      } else if (slug === 'shop') {
+        router.push({ pathname: '/shop' });
+      } else if (slug === 'wallet') {
+        router.push({ pathname: '/wallet' });
+      } else if (slug === 'live-feed') {
+        router.push({ pathname: '/community' });
+      } else {
+        router.push({
+          pathname: '/hub/[feature]',
+          params: { feature: slug },
+        });
+      }
+
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+      }
+      silentCloseRef.current = true;
+      closeTimerRef.current = setTimeout(() => {
+        closeTimerRef.current = null;
+        onClose();
+      }, 220);
+    },
+    [onClose, router],
   );
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      statusBarTranslucent
-      onRequestClose={onClose}
+    <Animated.View
+      pointerEvents={visible ? 'auto' : 'none'}
+      accessibilityElementsHidden={!visible}
+      importantForAccessibility={visible ? 'yes' : 'no-hide-descendants'}
+      style={[menuStyles.overlayRoot, { opacity: overlayOpacity }]}
     >
-      <View style={menuStyles.overlay}>
-        <Pressable
-          onPress={onClose}
-          style={menuStyles.backdropDismissArea}
-          accessibilityLabel="Close hub menu"
-        />
+      <Pressable
+        onPress={onClose}
+        style={menuStyles.backdropDismissArea}
+        accessibilityLabel="Close hub menu"
+      />
 
+      <Animated.View style={{ transform: [{ translateY: sheetTranslateY }] }}>
         <SafeAreaView edges={['bottom']} style={menuStyles.bottomSafeSpacer}>
           <View style={menuStyles.sheetPanel}>
             <View style={menuStyles.grabberHandle} />
 
             <View style={menuStyles.rowsWrapper}>
               <View style={menuStyles.threeColumnRow}>
-                {TOP_ROW_ITEMS.map(renderOrbItem)}
+                {TOP_ROW_ITEMS.map((item) => (
+                  <HubOrbTile
+                    key={item.slug}
+                    item={item}
+                    mode={mode}
+                    visible={visible}
+                    styles={menuStyles}
+                    onSelect={handleSelectItem}
+                  />
+                ))}
               </View>
 
               <View style={menuStyles.twoColumnRow}>
-                {MIDDLE_ROW_ITEMS.map(renderOrbItem)}
+                {MIDDLE_ROW_ITEMS.map((item) => (
+                  <HubOrbTile
+                    key={item.slug}
+                    item={item}
+                    mode={mode}
+                    visible={visible}
+                    styles={menuStyles}
+                    onSelect={handleSelectItem}
+                  />
+                ))}
               </View>
 
               <View style={menuStyles.threeColumnRow}>
-                {BOTTOM_ROW_ITEMS.map(renderOrbItem)}
+                {BOTTOM_ROW_ITEMS.map((item) => (
+                  <HubOrbTile
+                    key={item.slug}
+                    item={item}
+                    mode={mode}
+                    visible={visible}
+                    styles={menuStyles}
+                    onSelect={handleSelectItem}
+                  />
+                ))}
               </View>
             </View>
 
@@ -283,7 +487,7 @@ export function CenterHubMenu({ visible, onClose }: CenterHubMenuProps) {
             </Pressable>
           </View>
         </SafeAreaView>
-      </View>
-    </Modal>
+      </Animated.View>
+    </Animated.View>
   );
 }

@@ -7,19 +7,20 @@ import {
 import { Image } from 'expo-image';
 import type { Tabs } from 'expo-router';
 import { BarChart3, Home, PieChart, Settings } from 'lucide-react-native';
-import { type ComponentProps, useState } from 'react';
+import type { ComponentProps } from 'react';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import {
   SafeAreaView,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
-import { CenterHubMenu } from '@/components/center-hub-menu';
 import { ASSET_IMAGES } from '@/constants/asset-images';
 import { useAppTheme, useThemedStyles } from '@/hooks/use-app-theme';
 
 type TabBarRenderer = NonNullable<ComponentProps<typeof Tabs>['tabBar']>;
-type AgrochordTabBarProps = Parameters<TabBarRenderer>[0];
+type AgrochordTabBarProps = Parameters<TabBarRenderer>[0] & {
+  onOpenHub: () => void;
+};
 
 const BAR_BODY_HEIGHT = 70;
 const CENTER_BUTTON_SIZE = 58;
@@ -152,8 +153,8 @@ export function AgrochordTabBar({
   descriptors,
   emitter,
   navigateToTab,
+  onOpenHub,
 }: AgrochordTabBarProps) {
-  const [hubOpen, setHubOpen] = useState(false);
   const { width: windowWidth } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { colors } = useAppTheme();
@@ -213,51 +214,47 @@ export function AgrochordTabBar({
   };
 
   return (
-    <>
-      <View style={tabStyles.wrapper}>
-        <View style={tabStyles.svgBackdrop} pointerEvents="none">
-          <Svg
-            width={barWidth}
-            height={svgHeight}
-            viewBox={`0 0 ${barWidth} ${svgHeight}`}
-          >
-            <Path d={fillPath} fill={colors.surface} />
-            <Path
-              d={topStrokePath}
-              fill="none"
-              stroke={colors.border}
-              strokeWidth={1}
-            />
-          </Svg>
-        </View>
-
-        <SafeAreaView edges={['bottom']} style={tabStyles.safeOverlay}>
-          <View style={tabStyles.barRow}>
-            {leftRoutes.map((route, offset) => renderRouteButton(route, offset))}
-
-            <View style={tabStyles.centerSlot}>
-              <Pressable
-                onPress={() => setHubOpen(true)}
-                style={tabStyles.centerButton}
-                accessibilityRole="button"
-                accessibilityLabel="Open Agrochord hub menu"
-              >
-                <Image
-                  source={ASSET_IMAGES['hub-sprout']}
-                  style={tabStyles.centerImage}
-                  contentFit="cover"
-                />
-              </Pressable>
-            </View>
-
-            {rightRoutes.map((route, offset) =>
-              renderRouteButton(route, offset + 2),
-            )}
-          </View>
-        </SafeAreaView>
+    <View style={tabStyles.wrapper}>
+      <View style={tabStyles.svgBackdrop} pointerEvents="none">
+        <Svg
+          width={barWidth}
+          height={svgHeight}
+          viewBox={`0 0 ${barWidth} ${svgHeight}`}
+        >
+          <Path d={fillPath} fill={colors.surface} />
+          <Path
+            d={topStrokePath}
+            fill="none"
+            stroke={colors.border}
+            strokeWidth={1}
+          />
+        </Svg>
       </View>
 
-      <CenterHubMenu visible={hubOpen} onClose={() => setHubOpen(false)} />
-    </>
+      <SafeAreaView edges={['bottom']} style={tabStyles.safeOverlay}>
+        <View style={tabStyles.barRow}>
+          {leftRoutes.map((route, offset) => renderRouteButton(route, offset))}
+
+          <View style={tabStyles.centerSlot}>
+            <Pressable
+              onPress={onOpenHub}
+              style={tabStyles.centerButton}
+              accessibilityRole="button"
+              accessibilityLabel="Open Agrochord hub menu"
+            >
+              <Image
+                source={ASSET_IMAGES['hub-sprout']}
+                style={tabStyles.centerImage}
+                contentFit="cover"
+              />
+            </Pressable>
+          </View>
+
+          {rightRoutes.map((route, offset) =>
+            renderRouteButton(route, offset + 2),
+          )}
+        </View>
+      </SafeAreaView>
+    </View>
   );
 }

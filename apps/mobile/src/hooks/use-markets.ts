@@ -1,123 +1,131 @@
-import type { MarketCategoryTab, MarketsScreenData } from '@agrochord/types';
+import type {
+  MarketAssetCategory,
+  MarketAssetRow,
+  MarketAssetSubcategory,
+  MarketCategoryTab,
+  MarketRiskLevel,
+  MarketSortOption,
+} from '@agrochord/types';
 import { useMemo, useState } from 'react';
+import {
+  MARKET_CAP_SUMMARY,
+  MARKET_CATALOG_ASSETS,
+  MARKET_CATEGORY_TABS,
+  SUBCATEGORIES_BY_CATEGORY,
+} from '@/data/market-catalog';
 
-export const MARKET_CATEGORY_TABS: readonly MarketCategoryTab[] = [
-  'All',
+export { MARKET_CATEGORY_TABS };
+
+export const MARKET_RISK_OPTIONS: readonly MarketRiskLevel[] = [
+  'Low Risk',
+  'Medium Risk',
+  'High Risk',
+];
+
+export interface MarketSubcategoryOption {
+  subcategory: MarketAssetSubcategory;
+  count: number;
+}
+
+export type MarketListItem =
+  | { type: 'section'; id: string; title: string; count: number }
+  | {
+      type: 'asset';
+      id: string;
+      asset: MarketAssetRow;
+      isLastInSection: boolean;
+    };
+
+const TOP_LEVEL_GROUP_ORDER: readonly MarketAssetCategory[] = [
   'Livestock',
   'Crops',
+  'Plantations',
   'Land',
 ];
 
-const MOCK_MARKETS_DATA: MarketsScreenData = {
-  marketCap: {
-    totalCapLabel: '₦12.4B',
-    changePercent: 11.2,
-    timeframeLabel: '30D',
-    barSeries: [22, 30, 26, 42, 38, 52, 46, 62, 58, 72, 68, 92],
-  },
-  assets: [
-    {
-      id: 'cattle',
-      symbol: 'CATL',
-      name: 'Cattle',
-      subtitle: '5–6 mo',
-      category: 'Livestock',
-      unitPriceKobo: 12_000_000,
-      changePercent: 8.4,
-      imageKey: 'holding-cattle-herd',
-      sparklinePoints: [18, 22, 20, 26, 24, 30, 29, 36],
-      timeframeCaption: '24h',
-    },
-    {
-      id: 'layer-hens',
-      symbol: 'LHEN',
-      name: 'Layer Hens',
-      subtitle: '72 wks · Egg yields',
-      category: 'Livestock',
-      unitPriceKobo: 1_250_000,
-      changePercent: 6.1,
-      imageKey: 'asset-layer-hens',
-      sparklinePoints: [14, 17, 16, 21, 19, 24, 23, 28],
-      timeframeCaption: '24h',
-    },
-    {
-      id: 'maize',
-      symbol: 'MAIZE',
-      name: 'Maize',
-      subtitle: '6 mo · 1 LU/unit',
-      requiredLandUnits: 1,
-      category: 'Crops',
-      unitPriceKobo: 8_500_000,
-      changePercent: 5.7,
-      imageKey: 'asset-maize',
-      sparklinePoints: [12, 16, 15, 20, 19, 25, 24, 29],
-      timeframeCaption: '24h',
-    },
-    {
-      id: 'fish-farming',
-      symbol: 'FISH',
-      name: 'Fish Farming',
-      subtitle: '5 mo',
-      category: 'Livestock',
-      unitPriceKobo: 7_500_000,
-      changePercent: 4.9,
-      imageKey: 'asset-fish-farming',
-      sparklinePoints: [16, 19, 17, 23, 21, 26, 25, 31],
-      timeframeCaption: '24h',
-    },
-    {
-      id: 'land-starter',
-      symbol: 'LAND-S',
-      name: 'Starter Plot',
-      subtitle: '200 sqm · 5 LU',
-      priceSuffix: '/mo',
-      landAreaSqm: 200,
-      landCapacityUnits: 5,
-      category: 'Land',
-      unitPriceKobo: 500_000,
-      changePercent: 0,
-      imageKey: 'asset-farmland',
-      sparklinePoints: [],
-      timeframeCaption: 'Monthly',
-    },
-    {
-      id: 'land-standard',
-      symbol: 'LAND-M',
-      name: 'Standard Plot',
-      subtitle: '400 sqm · 10 LU',
-      priceSuffix: '/mo',
-      landAreaSqm: 400,
-      landCapacityUnits: 10,
-      category: 'Land',
-      unitPriceKobo: 900_000,
-      changePercent: 0,
-      imageKey: 'asset-farmland',
-      sparklinePoints: [],
-      timeframeCaption: 'Monthly',
-    },
-    {
-      id: 'land-large',
-      symbol: 'LAND-L',
-      name: 'Large Plot',
-      subtitle: '800 sqm · 20 LU',
-      priceSuffix: '/mo',
-      landAreaSqm: 800,
-      landCapacityUnits: 20,
-      category: 'Land',
-      unitPriceKobo: 1_600_000,
-      changePercent: 0,
-      imageKey: 'asset-farmland',
-      sparklinePoints: [],
-      timeframeCaption: 'Monthly',
-    },
-  ],
-};
+function buildAssetListItems(
+  assets: readonly MarketAssetRow[],
+  groupTitle?: string,
+  groupKeyPrefix?: string,
+): MarketListItem[] {
+  const items: MarketListItem[] = [];
+  if (groupTitle && groupKeyPrefix) {
+    items.push({
+      type: 'section',
+      id: `section-${groupKeyPrefix}`,
+      title: groupTitle,
+      count: assets.length,
+    });
+  }
+
+  assets.forEach((asset, assetIndex) => {
+    items.push({
+      type: 'asset',
+      id: asset.id,
+      asset,
+      isLastInSection: assetIndex === assets.length - 1,
+    });
+  });
+
+  return items;
+}
 
 export function useMarkets() {
-  const [selectedCategory, setSelectedCategory] =
+  const [selectedCategory, setSelectedCategoryState] =
     useState<MarketCategoryTab>('All');
+  const [selectedSubcategory, setSelectedSubcategory] =
+    useState<MarketAssetSubcategory | null>(null);
+  const [selectedRiskLevel, setSelectedRiskLevel] =
+    useState<MarketRiskLevel | null>(null);
+  const [sortOption, setSortOption] = useState<MarketSortOption>('featured');
+  const [isFilterSheetOpen, setIsFilterSheetOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+
+  const setSelectedCategory = (nextCategory: MarketCategoryTab) => {
+    setSelectedCategoryState(nextCategory);
+    if (nextCategory === 'All') {
+      return;
+    }
+
+    const allowedSubcategories = SUBCATEGORIES_BY_CATEGORY[nextCategory];
+    if (
+      selectedSubcategory !== null &&
+      !allowedSubcategories.includes(selectedSubcategory)
+    ) {
+      setSelectedSubcategory(null);
+    }
+  };
+
+  const availableSubcategories = useMemo<readonly MarketSubcategoryOption[]>(
+    () => {
+      if (selectedCategory === 'Plantations' || selectedCategory === 'Land') {
+        return [];
+      }
+
+      const candidateSubcategories: readonly MarketAssetSubcategory[] =
+        selectedCategory === 'All'
+          ? [
+              ...SUBCATEGORIES_BY_CATEGORY.Livestock,
+              ...SUBCATEGORIES_BY_CATEGORY.Crops,
+              ...SUBCATEGORIES_BY_CATEGORY.Plantations,
+            ]
+          : SUBCATEGORIES_BY_CATEGORY[selectedCategory];
+
+      return candidateSubcategories
+        .map((subcategory) => ({
+          subcategory,
+          count: MARKET_CATALOG_ASSETS.filter(
+            (asset) =>
+              asset.subcategory === subcategory &&
+              (selectedCategory === 'All' ||
+                asset.category === selectedCategory),
+          ).length,
+        }))
+        .filter((entry) => entry.count > 0);
+    },
+    [selectedCategory],
+  );
 
   const toggleSearch = () => {
     setIsSearchOpen((previous) => {
@@ -128,14 +136,39 @@ export function useMarkets() {
     });
   };
 
+  const openFilterSheet = () => {
+    setIsFilterSheetOpen(true);
+  };
+
+  const closeFilterSheet = () => {
+    setIsFilterSheetOpen(false);
+  };
+
+  const clearAllFilters = () => {
+    setSelectedSubcategory(null);
+    setSelectedRiskLevel(null);
+    setSortOption('featured');
+  };
+
   const filteredAssets = useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLowerCase();
 
-    return MOCK_MARKETS_DATA.assets.filter((asset) => {
+    const matchedAssets = MARKET_CATALOG_ASSETS.filter((asset) => {
       const matchesCategory =
         selectedCategory === 'All' || asset.category === selectedCategory;
 
       if (!matchesCategory) {
+        return false;
+      }
+
+      if (
+        selectedSubcategory !== null &&
+        asset.subcategory !== selectedSubcategory
+      ) {
+        return false;
+      }
+
+      if (selectedRiskLevel !== null && asset.riskLevel !== selectedRiskLevel) {
         return false;
       }
 
@@ -146,19 +179,125 @@ export function useMarkets() {
       return (
         asset.name.toLowerCase().includes(normalizedQuery) ||
         asset.symbol.toLowerCase().includes(normalizedQuery) ||
-        (asset.subtitle?.toLowerCase().includes(normalizedQuery) ?? false)
+        asset.subcategory.toLowerCase().includes(normalizedQuery) ||
+        asset.riskLevel.toLowerCase().includes(normalizedQuery) ||
+        (asset.subtitle?.toLowerCase().includes(normalizedQuery) ?? false) ||
+        (asset.regionTag?.toLowerCase().includes(normalizedQuery) ?? false)
       );
     });
-  }, [selectedCategory, searchQuery]);
+
+    if (sortOption === 'featured') {
+      return matchedAssets;
+    }
+
+    const sortedAssets = [...matchedAssets];
+    if (sortOption === 'price_asc') {
+      sortedAssets.sort(
+        (firstAsset, secondAsset) =>
+          firstAsset.unitPriceKobo - secondAsset.unitPriceKobo,
+      );
+    } else if (sortOption === 'price_desc') {
+      sortedAssets.sort(
+        (firstAsset, secondAsset) =>
+          secondAsset.unitPriceKobo - firstAsset.unitPriceKobo,
+      );
+    } else if (sortOption === 'change_desc') {
+      sortedAssets.sort(
+        (firstAsset, secondAsset) =>
+          secondAsset.changePercent - firstAsset.changePercent,
+      );
+    }
+
+    return sortedAssets;
+  }, [
+    selectedCategory,
+    selectedRiskLevel,
+    selectedSubcategory,
+    searchQuery,
+    sortOption,
+  ]);
+
+  const listItems = useMemo<readonly MarketListItem[]>(() => {
+    const isGroupedFeaturedView =
+      sortOption === 'featured' &&
+      searchQuery.trim().length === 0 &&
+      selectedSubcategory === null &&
+      selectedRiskLevel === null;
+
+    if (!isGroupedFeaturedView) {
+      return buildAssetListItems(filteredAssets);
+    }
+
+    if (selectedCategory === 'All') {
+      return TOP_LEVEL_GROUP_ORDER.flatMap((categoryGroup) => {
+        const groupAssets = filteredAssets.filter(
+          (asset) => asset.category === categoryGroup,
+        );
+        if (groupAssets.length === 0) {
+          return [];
+        }
+        return buildAssetListItems(
+          groupAssets,
+          categoryGroup,
+          categoryGroup.toLowerCase(),
+        );
+      });
+    }
+
+    if (selectedCategory === 'Livestock' || selectedCategory === 'Crops') {
+      const subcategoryGroups = SUBCATEGORIES_BY_CATEGORY[selectedCategory];
+      return subcategoryGroups.flatMap((subcategoryName) => {
+        const groupAssets = filteredAssets.filter(
+          (asset) => asset.subcategory === subcategoryName,
+        );
+        if (groupAssets.length === 0) {
+          return [];
+        }
+        return buildAssetListItems(
+          groupAssets,
+          subcategoryName,
+          subcategoryName.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        );
+      });
+    }
+
+    return buildAssetListItems(filteredAssets);
+  }, [
+    filteredAssets,
+    searchQuery,
+    selectedCategory,
+    selectedRiskLevel,
+    selectedSubcategory,
+    sortOption,
+  ]);
+
+  const activeFilterCount =
+    (selectedSubcategory !== null ? 1 : 0) +
+    (selectedRiskLevel !== null ? 1 : 0) +
+    (sortOption !== 'featured' ? 1 : 0);
 
   return {
-    marketCap: MOCK_MARKETS_DATA.marketCap,
+    marketCap: MARKET_CAP_SUMMARY,
     selectedCategory,
     setSelectedCategory,
+    selectedSubcategory,
+    setSelectedSubcategory,
+    selectedRiskLevel,
+    setSelectedRiskLevel,
+    sortOption,
+    setSortOption,
+    availableSubcategories,
+    activeFilterCount,
+    clearAllFilters,
+    isFilterSheetOpen,
+    openFilterSheet,
+    closeFilterSheet,
     isSearchOpen,
     toggleSearch,
     searchQuery,
     setSearchQuery,
     filteredAssets,
+    filteredAssetsCount: filteredAssets.length,
+    listItems,
   };
 }

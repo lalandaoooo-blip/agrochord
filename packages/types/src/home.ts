@@ -12,7 +12,10 @@ export type MarketOverviewImageKey =
   | 'asset-maize'
   | 'asset-farmland';
 
-export type HoldingImageKey = 'holding-cattle-herd';
+export type HoldingImageKey =
+  | 'holding-cattle-herd'
+  | 'asset-layer-hens'
+  | 'asset-maize';
 
 export interface PortfolioSnapshot {
   totalValueKobo: KoboAmount;

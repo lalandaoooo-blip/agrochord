@@ -46,11 +46,28 @@ function createBreakdownStyles(colors: AgrochordThemeColors) {
       alignItems: 'center' as const,
       justifyContent: 'space-between' as const,
     },
+    headerLeft: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      gap: AGROCHORD_SPACING.xs,
+    },
     headerTitle: {
       fontSize: AGROCHORD_TYPOGRAPHY.sizes.md,
       lineHeight: 20,
       fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
       color: colors.textPrimary,
+    },
+    includedPill: {
+      backgroundColor: colors.successSoft,
+      borderRadius: AGROCHORD_RADII.pill,
+      paddingHorizontal: AGROCHORD_SPACING.xs + 2,
+      paddingVertical: 2,
+    },
+    includedPillText: {
+      fontSize: 10,
+      lineHeight: 14,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
+      color: colors.success,
     },
     linesContainer: {
       gap: AGROCHORD_SPACING.xs + 3,
@@ -142,7 +159,14 @@ export function CostBreakdownCard({
         style={breakdownStyles.headerRow}
         accessibilityLabel="Toggle cost breakdown"
       >
-        <Text style={breakdownStyles.headerTitle}>Cost Breakdown</Text>
+        <View style={breakdownStyles.headerLeft}>
+          <Text style={breakdownStyles.headerTitle}>Where Your Money Goes</Text>
+          <View style={breakdownStyles.includedPill}>
+            <Text style={breakdownStyles.includedPillText}>
+              All fees included
+            </Text>
+          </View>
+        </View>
         {isExpanded ? (
           <ChevronUp color={colors.textSecondary} size={18} />
         ) : (

@@ -6,8 +6,8 @@ import {
   type AgrochordThemeColors,
 } from '@agrochord/design-tokens';
 import type { MarketCategoryTab } from '@agrochord/types';
-import { Search, X } from 'lucide-react-native';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Search, SlidersHorizontal, X } from 'lucide-react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemedStyles } from '@/hooks/use-app-theme';
 import { MARKET_CATEGORY_TABS } from '@/hooks/use-markets';
@@ -15,6 +15,8 @@ import { MARKET_CATEGORY_TABS } from '@/hooks/use-markets';
 interface MarketsTopBarProps {
   selectedCategory: MarketCategoryTab;
   onSelectCategory: (category: MarketCategoryTab) => void;
+  activeFilterCount: number;
+  onPressFilter: () => void;
   isSearchOpen: boolean;
   onToggleSearch: () => void;
   searchQuery: string;
@@ -25,7 +27,6 @@ function createMarketsTopBarStyles(colors: AgrochordThemeColors) {
   return {
     stickySafeArea: {
       backgroundColor: colors.brandForest,
-      paddingHorizontal: AGROCHORD_SPACING.md,
       paddingBottom: AGROCHORD_SPACING.sm,
       gap: AGROCHORD_SPACING.sm,
       zIndex: 10,
@@ -35,6 +36,7 @@ function createMarketsTopBarStyles(colors: AgrochordThemeColors) {
       alignItems: 'center' as const,
       justifyContent: 'space-between' as const,
       paddingTop: AGROCHORD_SPACING.xs,
+      paddingHorizontal: AGROCHORD_SPACING.md,
     },
     screenTitle: {
       fontSize: AGROCHORD_TYPOGRAPHY.sizes.xxl - 2,
@@ -43,12 +45,39 @@ function createMarketsTopBarStyles(colors: AgrochordThemeColors) {
       color: AGROCHORD_PALETTE.white,
       letterSpacing: -0.3,
     },
-    searchButton: {
+    actionsRow: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      gap: AGROCHORD_SPACING.xs,
+    },
+    iconButton: {
       width: 36,
       height: 36,
       borderRadius: 18,
       alignItems: 'center' as const,
       justifyContent: 'center' as const,
+      position: 'relative' as const,
+    },
+    filterBadge: {
+      position: 'absolute' as const,
+      top: 4,
+      right: 4,
+      minWidth: 15,
+      height: 15,
+      borderRadius: 8,
+      backgroundColor: AGROCHORD_PALETTE.warmGold,
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
+      paddingHorizontal: 3,
+    },
+    filterBadgeText: {
+      fontSize: 9,
+      lineHeight: 11,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
+      color: AGROCHORD_PALETTE.forestGreen,
+    },
+    searchBoxWrap: {
+      paddingHorizontal: AGROCHORD_SPACING.md,
     },
     searchBox: {
       flexDirection: 'row' as const,
@@ -68,10 +97,11 @@ function createMarketsTopBarStyles(colors: AgrochordThemeColors) {
       color: AGROCHORD_PALETTE.white,
       paddingVertical: 0,
     },
-    categoryRow: {
+    categoryRowContent: {
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
       gap: AGROCHORD_SPACING.xs,
+      paddingHorizontal: AGROCHORD_SPACING.md,
     },
     categoryTab: {
       paddingHorizontal: AGROCHORD_SPACING.md,
@@ -97,6 +127,8 @@ function createMarketsTopBarStyles(colors: AgrochordThemeColors) {
 export function MarketsTopBar({
   selectedCategory,
   onSelectCategory,
+  activeFilterCount,
+  onPressFilter,
   isSearchOpen,
   onToggleSearch,
   searchQuery,
@@ -109,37 +141,60 @@ export function MarketsTopBar({
       <View style={barStyles.titleRow}>
         <Text style={barStyles.screenTitle}>Markets</Text>
 
-        <Pressable
-          onPress={onToggleSearch}
-          style={barStyles.searchButton}
-          accessibilityLabel={
-            isSearchOpen ? 'Close market search' : 'Search market assets'
-          }
-        >
-          {isSearchOpen ? (
-            <X color={AGROCHORD_PALETTE.white} size={21} />
-          ) : (
-            <Search color={AGROCHORD_PALETTE.white} size={21} />
-          )}
-        </Pressable>
+        <View style={barStyles.actionsRow}>
+          <Pressable
+            onPress={onPressFilter}
+            style={barStyles.iconButton}
+            accessibilityLabel="Filter and sort market assets"
+          >
+            <SlidersHorizontal color={AGROCHORD_PALETTE.white} size={20} />
+            {activeFilterCount > 0 ? (
+              <View style={barStyles.filterBadge}>
+                <Text style={barStyles.filterBadgeText}>
+                  {activeFilterCount}
+                </Text>
+              </View>
+            ) : null}
+          </Pressable>
+
+          <Pressable
+            onPress={onToggleSearch}
+            style={barStyles.iconButton}
+            accessibilityLabel={
+              isSearchOpen ? 'Close market search' : 'Search market assets'
+            }
+          >
+            {isSearchOpen ? (
+              <X color={AGROCHORD_PALETTE.white} size={21} />
+            ) : (
+              <Search color={AGROCHORD_PALETTE.white} size={21} />
+            )}
+          </Pressable>
+        </View>
       </View>
 
       {isSearchOpen ? (
-        <View style={barStyles.searchBox}>
-          <Search color={AGROCHORD_PALETTE.secondaryText} size={16} />
-          <TextInput
-            value={searchQuery}
-            onChangeText={onChangeSearchQuery}
-            placeholder="Search livestock, crops, land..."
-            placeholderTextColor={AGROCHORD_PALETTE.secondaryText}
-            autoFocus
-            returnKeyType="search"
-            style={barStyles.searchInput}
-          />
+        <View style={barStyles.searchBoxWrap}>
+          <View style={barStyles.searchBox}>
+            <Search color={AGROCHORD_PALETTE.secondaryText} size={16} />
+            <TextInput
+              value={searchQuery}
+              onChangeText={onChangeSearchQuery}
+              placeholder="Search livestock, crops, plantations, land..."
+              placeholderTextColor={AGROCHORD_PALETTE.secondaryText}
+              autoFocus
+              returnKeyType="search"
+              style={barStyles.searchInput}
+            />
+          </View>
         </View>
       ) : null}
 
-      <View style={barStyles.categoryRow}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={barStyles.categoryRowContent}
+      >
         {MARKET_CATEGORY_TABS.map((category) => {
           const isActive = category === selectedCategory;
           return (
@@ -162,7 +217,7 @@ export function MarketsTopBar({
             </Pressable>
           );
         })}
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }

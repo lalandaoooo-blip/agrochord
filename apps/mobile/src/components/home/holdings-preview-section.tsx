@@ -146,7 +146,12 @@ export function HoldingsPreviewSection({
       {holdings.map((holding) => (
         <Pressable
           key={holding.id}
-          onPress={() => router.navigate('/portfolio')}
+          onPress={() =>
+            router.push({
+              pathname: '/holding/[id]',
+              params: { id: holding.id },
+            })
+          }
           style={holdingStyles.holdingCard}
         >
           <Image

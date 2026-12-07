@@ -7,6 +7,7 @@
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint",
     "dev:api": "pnpm --filter @agrochord/api dev",
+    "dev:landing": "pnpm --filter @agrochord/landing dev",
     "dev:mobile": "pnpm --filter @agrochord/mobile start",
     "db:generate": "pnpm --filter @agrochord/api prisma:generate",
     "db:migrate": "pnpm --filter @agrochord/api prisma:migrate",

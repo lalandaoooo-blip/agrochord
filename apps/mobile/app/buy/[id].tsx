@@ -26,9 +26,10 @@ import { CostBreakdownCard } from '@/components/buy/cost-breakdown-card';
 import { CropAmountSection } from '@/components/buy/crop-amount-section';
 import { LandSubscriptionSection } from '@/components/buy/land-subscription-section';
 import { LivestockQuantitySection } from '@/components/buy/livestock-quantity-section';
+import { PlantationLeaseSection } from '@/components/buy/plantation-lease-section';
 import { PossibleOutcomesCard } from '@/components/buy/possible-outcomes-card';
 import { useAppTheme, useThemedStyles } from '@/hooks/use-app-theme';
-import { useBuyAsset } from '@/hooks/use-buy-asset';
+import { PLANTATION_LEASE_OPTIONS, useBuyAsset } from '@/hooks/use-buy-asset';
 
 function createBuyScreenStyles(colors: AgrochordThemeColors) {
   return {
@@ -206,13 +207,15 @@ function createBuyScreenStyles(colors: AgrochordThemeColors) {
 }
 
 export default function BuyAssetScreen() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, qty } = useLocalSearchParams<{ id?: string; qty?: string }>();
   const router = useRouter();
   const { colors } = useAppTheme();
   const buyStyles = useThemedStyles(createBuyScreenStyles);
 
   const assetId = typeof id === 'string' ? id : 'cattle';
-  const checkout = useBuyAsset(assetId);
+  const parsedQty =
+    typeof qty === 'string' ? Number.parseInt(qty, 10) : undefined;
+  const checkout = useBuyAsset(assetId, parsedQty);
 
   const handleConfirmPurchase = () => {
     if (!checkout.canSubmitOrder) {
@@ -264,23 +267,18 @@ export default function BuyAssetScreen() {
               {checkout.checkoutMethod === 'amount' ? (
                 <CropAmountSection
                   assetName={checkout.asset.name}
-                  amountNairaText={checkout.amountNairaText}
-                  safeCropNaira={checkout.safeCropNaira}
-                  estimatedUnitsLabel={checkout.estimatedUnitsLabel}
-                  expectedReturnMinKobo={checkout.expectedReturnMinKobo}
-                  expectedReturnMaxKobo={checkout.expectedReturnMaxKobo}
+                  quantity={checkout.quantity}
+                  baseCostKobo={checkout.baseCostKobo}
+                  estimatedSellValueKobo={checkout.estimatedSellValueKobo}
                   requiredLandUnits={checkout.requiredLandUnits}
+                  usedLandUnits={checkout.usedLandUnits}
+                  totalLandUnits={checkout.totalLandUnits}
+                  projectedUsedLandUnits={checkout.projectedUsedLandUnits}
                   freeLandUnits={checkout.freeLandUnits}
                   hasInsufficientLand={checkout.hasInsufficientLand}
-                  onChangeAmountText={checkout.updateAmountNairaText}
-                  onSelectPreset={checkout.selectAmountPreset}
-                  onClearAmount={checkout.clearAmountText}
-                  onPressSubscribeLand={() =>
-                    router.push({
-                      pathname: '/buy/[id]',
-                      params: { id: 'land-standard' },
-                    })
-                  }
+                  onDecrement={checkout.decrementQuantity}
+                  onIncrement={checkout.incrementQuantity}
+                  onPressManageLand={() => router.push('/land/manage')}
                 />
               ) : null}
 
@@ -290,6 +288,22 @@ export default function BuyAssetScreen() {
                   onSelectMonths={checkout.setSelectedMonths}
                   planPerks={checkout.planPerks}
                   totalAmountKobo={checkout.grandTotalKobo}
+                />
+              ) : null}
+
+              {checkout.checkoutMethod === 'plantation_lease' ? (
+                <PlantationLeaseSection
+                  assetName={checkout.asset.name}
+                  treesPerUnit={checkout.asset.treesPerUnit ?? 5}
+                  unitAreaSqm={checkout.asset.unitAreaSqm ?? 350}
+                  unitCount={checkout.quantity}
+                  selectedYears={checkout.selectedLeaseYears}
+                  leaseOptions={PLANTATION_LEASE_OPTIONS}
+                  onSelectYears={checkout.setSelectedLeaseYears}
+                  onDecrementUnits={checkout.decrementQuantity}
+                  onIncrementUnits={checkout.incrementQuantity}
+                  leasePerks={checkout.plantationPerks}
+                  baseLeaseCostKobo={checkout.baseCostKobo}
                 />
               ) : null}
 

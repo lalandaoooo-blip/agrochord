@@ -257,9 +257,14 @@ export default function AssetDetailsScreen() {
     toggleBookmark,
     isPriceAlertEnabled,
     togglePriceAlert,
+    priceAlertTargetNaira,
+    updatePriceAlertTarget,
+    priceAlertDirection,
+    setPriceAlertDirection,
   } = useAssetDetail(assetId);
 
   const isLandPlan = asset.category === 'Land';
+  const isPlantation = asset.category === 'Plantations';
   const tabOptions = isLandPlan ? LAND_DETAIL_TABS : ASSET_DETAIL_TABS;
   const resolvedTab: AssetDetailTab =
     isLandPlan && activeTab === 'chart' ? 'overview' : activeTab;
@@ -279,7 +284,13 @@ export default function AssetDetailsScreen() {
       <StatusBar style="light" />
 
       <AssetDetailTopBar
-        title={isLandPlan ? 'Plot Details' : 'Asset Details'}
+        title={
+          isLandPlan
+            ? 'Plot Details'
+            : isPlantation
+              ? 'Plantation Details'
+              : 'Asset Details'
+        }
         isBookmarked={isBookmarked}
         onPressBack={() => router.back()}
         onToggleBookmark={toggleBookmark}
@@ -335,6 +346,10 @@ export default function AssetDetailsScreen() {
                 {isLandPlan ? (
                   <Text style={detailStyles.deltaPositive}>
                     {asset.landCapacityUnits} Land Units
+                  </Text>
+                ) : isPlantation && asset.treesPerUnit !== undefined ? (
+                  <Text style={detailStyles.deltaPositive}>
+                    {asset.treesPerUnit} Mature Trees
                   </Text>
                 ) : (
                   <Text
@@ -422,11 +437,18 @@ export default function AssetDetailsScreen() {
                 onSelectTimeframe={setSelectedTimeframe}
                 isPriceAlertEnabled={isPriceAlertEnabled}
                 onTogglePriceAlert={togglePriceAlert}
+                priceAlertTargetNaira={priceAlertTargetNaira}
+                onChangePriceAlertTarget={updatePriceAlertTarget}
+                priceAlertDirection={priceAlertDirection}
+                onSelectPriceAlertDirection={setPriceAlertDirection}
               />
             ) : null}
 
             {resolvedTab === 'audit' ? (
-              <AssetAuditTrailPanel entries={asset.auditTrail} />
+              <AssetAuditTrailPanel
+                assetName={asset.name}
+                entries={asset.auditTrail}
+              />
             ) : null}
           </View>
         </ScrollView>

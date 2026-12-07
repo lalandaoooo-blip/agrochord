@@ -1,4 +1,8 @@
-import type { MarketAssetCategory, MarketAssetImageKey } from './markets';
+import type {
+  MarketAssetCategory,
+  MarketAssetImageKey,
+  MarketAssetSubcategory,
+} from './markets';
 import type { KoboAmount } from './money';
 
 export type AssetDetailTab = 'overview' | 'chart' | 'audit';
@@ -6,6 +10,8 @@ export type AssetDetailTab = 'overview' | 'chart' | 'audit';
 export type AssetChartTimeframe = '1D' | '1W' | '1M' | '3M' | '1Y' | 'All';
 
 export type AssetRiskLevel = 'Low Risk' | 'Medium Risk' | 'High Risk';
+
+export type PriceAlertDirection = 'above' | 'below';
 
 export interface PriceSourceWeight {
   id: string;
@@ -36,6 +42,7 @@ export interface AssetDetailData {
   name: string;
   tagline: string;
   category: MarketAssetCategory;
+  subcategory: MarketAssetSubcategory;
   imageKey: MarketAssetImageKey;
   riskLevel: AssetRiskLevel;
   unitPriceKobo: KoboAmount;
@@ -51,7 +58,11 @@ export interface AssetDetailData {
   userTotalLandUnits?: number;
   landAreaSqm?: number;
   landCapacityUnits?: number;
+  treesPerUnit?: number;
+  unitAreaSqm?: number;
+  regionTag?: string;
   plantableExamples?: readonly string[];
+  earlyExitPolicy?: string;
   priceUpdatedDate: string;
   priceUpdatedTime: string;
   priceUpdateBadge: string;

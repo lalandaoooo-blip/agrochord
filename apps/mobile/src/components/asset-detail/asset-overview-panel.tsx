@@ -12,7 +12,7 @@ import {
   type PriceSourceWeight,
 } from '@agrochord/types';
 import { useRouter } from 'expo-router';
-import { ArrowRight, Info, Sprout } from 'lucide-react-native';
+import { ArrowRight, Info, Sprout, Trees } from 'lucide-react-native';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { PriceCompositionDonut } from '@/components/asset-detail/price-composition-donut';
 import { SparklineChart } from '@/components/sparkline-chart';
@@ -265,6 +265,32 @@ function createOverviewStyles(colors: AgrochordThemeColors) {
       padding: AGROCHORD_SPACING.md,
       gap: 4,
     },
+    policyRowsCard: {
+      backgroundColor: colors.surface,
+      borderRadius: AGROCHORD_RADII.lg,
+      borderCurve: 'continuous' as const,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: AGROCHORD_SPACING.md,
+      gap: AGROCHORD_SPACING.xs + 4,
+    },
+    policyRow: {
+      flexDirection: 'row' as const,
+      alignItems: 'flex-start' as const,
+      justifyContent: 'space-between' as const,
+      gap: AGROCHORD_SPACING.sm,
+    },
+    policyLabel: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs + 1,
+      color: colors.textSecondary,
+    },
+    policyValue: {
+      flex: 1,
+      textAlign: 'right' as const,
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs + 1,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.semibold,
+      color: colors.textPrimary,
+    },
   };
 }
 
@@ -435,6 +461,55 @@ export function AssetOverviewPanel({
           </View>
           <ArrowRight color={colors.textSecondary} size={16} />
         </Pressable>
+      ) : null}
+
+      {asset.category === 'Plantations' ? (
+        <>
+          <View style={overviewStyles.landNoticeCard}>
+            <Trees
+              color={isDark ? colors.accent : colors.brandForest}
+              size={20}
+            />
+            <View style={overviewStyles.landNoticeTextWrap}>
+              <Text style={overviewStyles.landNoticeTitle}>
+                Established Plantation Lease · No Land Plan Required
+              </Text>
+              <Text style={overviewStyles.landNoticeSubtitle}>
+                Each unit leases {asset.treesPerUnit ?? 5} mature trees (
+                {asset.unitAreaSqm ?? 350} sqm) for 1–3 years. Every harvest from
+                your leased trees belongs to you until expiry.
+              </Text>
+            </View>
+          </View>
+
+          <View style={overviewStyles.policyRowsCard}>
+            <View style={overviewStyles.policyRow}>
+              <Text style={overviewStyles.policyLabel}>Yearly payout</Text>
+              <Text style={overviewStyles.policyValue}>
+                After each harvest is sold
+              </Text>
+            </View>
+            <View style={overviewStyles.policyRow}>
+              <Text style={overviewStyles.policyLabel}>Land use</Text>
+              <Text style={overviewStyles.policyValue}>
+                Included (No Land Plan needed)
+              </Text>
+            </View>
+            <View style={overviewStyles.policyRow}>
+              <Text style={overviewStyles.policyLabel}>Early exit</Text>
+              <Text style={overviewStyles.policyValue}>
+                {asset.earlyExitPolicy ??
+                  'Resell remaining lease to other investors (fee shown first)'}
+              </Text>
+            </View>
+            <View style={overviewStyles.policyRow}>
+              <Text style={overviewStyles.policyLabel}>Insurance</Text>
+              <Text style={overviewStyles.policyValue}>
+                5%, included in lease price
+              </Text>
+            </View>
+          </View>
+        </>
       ) : null}
 
       <View style={overviewStyles.compositionCard}>

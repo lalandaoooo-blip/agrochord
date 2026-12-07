@@ -5,169 +5,105 @@ import {
   type AgrochordThemeColors,
 } from '@agrochord/design-tokens';
 import { formatNaira, type KoboAmount } from '@agrochord/types';
-import { AlertTriangle, ArrowRight, Sprout, X } from 'lucide-react-native';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import {
+  AlertTriangle,
+  ArrowRight,
+  Minus,
+  Plus,
+  Sprout,
+} from 'lucide-react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useAppTheme, useThemedStyles } from '@/hooks/use-app-theme';
-import { CROP_AMOUNT_PRESETS_NAIRA } from '@/hooks/use-buy-asset';
 
 interface CropAmountSectionProps {
   assetName: string;
-  amountNairaText: string;
-  safeCropNaira: number;
-  estimatedUnitsLabel: string;
-  expectedReturnMinKobo: KoboAmount;
-  expectedReturnMaxKobo: KoboAmount;
+  quantity: number;
+  baseCostKobo: KoboAmount;
+  estimatedSellValueKobo: KoboAmount;
   requiredLandUnits: number;
+  usedLandUnits: number;
+  totalLandUnits: number;
+  projectedUsedLandUnits: number;
   freeLandUnits: number;
   hasInsufficientLand: boolean;
-  onChangeAmountText: (rawText: string) => void;
-  onSelectPreset: (presetNaira: number) => void;
-  onClearAmount: () => void;
-  onPressSubscribeLand: () => void;
+  onDecrement: () => void;
+  onIncrement: () => void;
+  onPressManageLand: () => void;
 }
 
-function createCropAmountStyles(colors: AgrochordThemeColors) {
+function createCropUnitStyles(colors: AgrochordThemeColors) {
   return {
     container: {
-      gap: AGROCHORD_SPACING.sm + 2,
+      gap: AGROCHORD_SPACING.md,
     },
-    sectionLabel: {
-      fontSize: AGROCHORD_TYPOGRAPHY.sizes.md,
-      lineHeight: AGROCHORD_TYPOGRAPHY.lineHeights.md,
-      fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
-      color: colors.textPrimary,
-    },
-    inputBox: {
-      flexDirection: 'row' as const,
-      alignItems: 'center' as const,
-      backgroundColor: colors.surfaceSecondary,
-      borderRadius: AGROCHORD_RADII.lg,
-      borderCurve: 'continuous' as const,
-      borderWidth: 1,
-      borderColor: colors.border,
-      paddingHorizontal: AGROCHORD_SPACING.md,
-      paddingVertical: AGROCHORD_SPACING.sm + 2,
-      gap: AGROCHORD_SPACING.xs,
-    },
-    currencyPrefix: {
-      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xl + 2,
-      lineHeight: 28,
-      fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
-      color: colors.textPrimary,
-    },
-    amountInput: {
-      flex: 1,
-      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xl + 2,
-      lineHeight: 28,
-      fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
-      color: colors.textPrimary,
-      fontVariant: [...AGROCHORD_TYPOGRAPHY.tabularNums],
-      paddingVertical: 0,
-    },
-    clearButton: {
-      width: 26,
-      height: 26,
-      borderRadius: 13,
-      backgroundColor: colors.border,
-      alignItems: 'center' as const,
-      justifyContent: 'center' as const,
-    },
-    presetRow: {
-      flexDirection: 'row' as const,
-      alignItems: 'center' as const,
-      gap: AGROCHORD_SPACING.xs,
-    },
-    presetPill: {
-      flex: 1,
-      paddingVertical: AGROCHORD_SPACING.xs + 2,
-      borderRadius: AGROCHORD_RADII.pill,
-      backgroundColor: colors.surfaceSecondary,
-      borderWidth: 1,
-      borderColor: colors.border,
-      alignItems: 'center' as const,
-      justifyContent: 'center' as const,
-    },
-    presetPillActive: {
-      backgroundColor: colors.primary,
-      borderColor: colors.primary,
-    },
-    presetLabel: {
-      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs + 1,
-      lineHeight: 16,
-      fontWeight: AGROCHORD_TYPOGRAPHY.weights.semibold,
-      color: colors.textSecondary,
-    },
-    presetLabelActive: {
-      color: colors.textOnPrimary,
-      fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
-    },
-    receiveTitle: {
-      fontSize: AGROCHORD_TYPOGRAPHY.sizes.sm + 1,
-      lineHeight: 19,
-      fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
-      color: colors.textPrimary,
-      marginTop: AGROCHORD_SPACING.xxs,
-    },
-    receiveCard: {
+    capacityCard: {
       backgroundColor: colors.surfaceSecondary,
       borderRadius: AGROCHORD_RADII.lg,
       borderCurve: 'continuous' as const,
       borderWidth: 1,
       borderColor: colors.border,
       padding: AGROCHORD_SPACING.md,
-      gap: AGROCHORD_SPACING.sm,
+      gap: AGROCHORD_SPACING.xs + 2,
     },
-    receiveTopRow: {
+    capacityHeaderRow: {
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
       justifyContent: 'space-between' as const,
-      gap: AGROCHORD_SPACING.sm,
+      gap: AGROCHORD_SPACING.xs,
     },
-    receiveLeft: {
-      flexDirection: 'row' as const,
-      alignItems: 'center' as const,
-      gap: AGROCHORD_SPACING.xs + 2,
-      flex: 1,
-    },
-    receiveIconCircle: {
-      width: 34,
-      height: 34,
-      borderRadius: 17,
-      backgroundColor: colors.surface,
-      alignItems: 'center' as const,
-      justifyContent: 'center' as const,
-    },
-    receiveUnitsText: {
-      fontSize: AGROCHORD_TYPOGRAPHY.sizes.sm + 1,
-      lineHeight: 19,
+    capacityTitle: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.sm,
+      lineHeight: 18,
       fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
       color: colors.textPrimary,
     },
-    receiveCaption: {
-      fontSize: 11,
-      lineHeight: 15,
+    capacityProjectedText: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs,
+      lineHeight: 16,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
       color: colors.textSecondary,
+      fontVariant: [...AGROCHORD_TYPOGRAPHY.tabularNums],
     },
-    receiveRight: {
-      alignItems: 'flex-end' as const,
-      gap: 2,
+    capacityProjectedWarn: {
+      color: colors.error,
     },
-    expectedReturnRange: {
-      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs + 1,
+    trackBar: {
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: colors.surface,
+      overflow: 'hidden' as const,
+      flexDirection: 'row' as const,
+    },
+    usedSegment: {
+      height: 8,
+      backgroundColor: colors.success,
+    },
+    orderSegmentOk: {
+      height: 8,
+      backgroundColor: colors.accent,
+    },
+    orderSegmentWarn: {
+      height: 8,
+      backgroundColor: colors.error,
+    },
+    capacityFooterRow: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      justifyContent: 'space-between' as const,
+      gap: AGROCHORD_SPACING.xs,
+    },
+    capacityCaption: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs,
+      lineHeight: 16,
+      color: colors.textSecondary,
+      fontVariant: [...AGROCHORD_TYPOGRAPHY.tabularNums],
+    },
+    capacityOrderDelta: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs,
       lineHeight: 16,
       fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
       color: colors.success,
       fontVariant: [...AGROCHORD_TYPOGRAPHY.tabularNums],
-    },
-    landOkBanner: {
-      flexDirection: 'row' as const,
-      alignItems: 'center' as const,
-      justifyContent: 'space-between' as const,
-      backgroundColor: colors.surface,
-      borderRadius: AGROCHORD_RADII.md,
-      paddingHorizontal: AGROCHORD_SPACING.sm,
-      paddingVertical: AGROCHORD_SPACING.xs + 2,
-      gap: AGROCHORD_SPACING.xs,
     },
     landWarnBanner: {
       flexDirection: 'row' as const,
@@ -178,18 +114,13 @@ function createCropAmountStyles(colors: AgrochordThemeColors) {
       paddingHorizontal: AGROCHORD_SPACING.sm,
       paddingVertical: AGROCHORD_SPACING.xs + 2,
       gap: AGROCHORD_SPACING.xs,
+      marginTop: 2,
     },
-    landStatusTextWrap: {
+    landWarnTextWrap: {
       flex: 1,
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
       gap: 6,
-    },
-    landOkText: {
-      flex: 1,
-      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs,
-      lineHeight: 16,
-      color: colors.textSecondary,
     },
     landWarnText: {
       flex: 1,
@@ -198,7 +129,7 @@ function createCropAmountStyles(colors: AgrochordThemeColors) {
       fontWeight: AGROCHORD_TYPOGRAPHY.weights.semibold,
       color: colors.error,
     },
-    subscribeLandLink: {
+    manageLandLink: {
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
       gap: 3,
@@ -207,159 +138,232 @@ function createCropAmountStyles(colors: AgrochordThemeColors) {
       paddingVertical: 5,
       borderRadius: AGROCHORD_RADII.pill,
     },
-    subscribeLandText: {
+    manageLandText: {
       fontSize: 11,
       lineHeight: 14,
       fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
       color: colors.primary,
     },
+    stepperBlock: {
+      gap: AGROCHORD_SPACING.xs + 2,
+    },
+    sectionLabel: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.md,
+      lineHeight: AGROCHORD_TYPOGRAPHY.lineHeights.md,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
+      color: colors.textPrimary,
+    },
+    stepperRow: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
+      gap: AGROCHORD_SPACING.xl + 8,
+      paddingVertical: AGROCHORD_SPACING.xs,
+    },
+    stepperButton: {
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      backgroundColor: colors.surfaceSecondary,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
+    },
+    quantityValue: {
+      minWidth: 52,
+      textAlign: 'center' as const,
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xxl + 2,
+      lineHeight: 34,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
+      color: colors.textPrimary,
+      fontVariant: [...AGROCHORD_TYPOGRAPHY.tabularNums],
+    },
+    summaryStrip: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      justifyContent: 'space-between' as const,
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: AGROCHORD_RADII.lg,
+      borderCurve: 'continuous' as const,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: AGROCHORD_SPACING.md,
+      paddingVertical: AGROCHORD_SPACING.sm + 2,
+    },
+    summaryLeft: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      gap: AGROCHORD_SPACING.xs,
+    },
+    summaryTextBlock: {
+      gap: 1,
+    },
+    summaryTitle: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.sm,
+      lineHeight: 18,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
+      color: colors.textPrimary,
+    },
+    summarySubtitle: {
+      fontSize: 11,
+      lineHeight: 15,
+      color: colors.textSecondary,
+    },
+    summaryRight: {
+      alignItems: 'flex-end' as const,
+      gap: 1,
+    },
+    estSellLabel: {
+      fontSize: 11,
+      lineHeight: 15,
+      color: colors.textSecondary,
+    },
+    estSellValue: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.sm + 1,
+      lineHeight: 19,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
+      color: colors.success,
+      fontVariant: [...AGROCHORD_TYPOGRAPHY.tabularNums],
+    },
   };
-}
-
-function formatPresetLabel(presetNaira: number): string {
-  const inThousands = Math.round(presetNaira / 1000);
-  return `₦${inThousands}k`;
 }
 
 export function CropAmountSection({
   assetName,
-  amountNairaText,
-  safeCropNaira,
-  estimatedUnitsLabel,
-  expectedReturnMinKobo,
-  expectedReturnMaxKobo,
+  quantity,
+  baseCostKobo,
+  estimatedSellValueKobo,
   requiredLandUnits,
+  usedLandUnits,
+  totalLandUnits,
+  projectedUsedLandUnits,
   freeLandUnits,
   hasInsufficientLand,
-  onChangeAmountText,
-  onSelectPreset,
-  onClearAmount,
-  onPressSubscribeLand,
+  onDecrement,
+  onIncrement,
+  onPressManageLand,
 }: CropAmountSectionProps) {
   const { colors } = useAppTheme();
-  const cropStyles = useThemedStyles(createCropAmountStyles);
+  const cropStyles = useThemedStyles(createCropUnitStyles);
 
-  const formattedMinReturn = formatNaira(expectedReturnMinKobo).replace(
-    '.00',
-    '',
+  const safeTotalUnits = Math.max(totalLandUnits, 1);
+  const usedPercent = Math.min(100, (usedLandUnits / safeTotalUnits) * 100);
+  const remainingPercent = Math.max(0, 100 - usedPercent);
+  const orderPercent = Math.min(
+    remainingPercent,
+    (requiredLandUnits / safeTotalUnits) * 100,
   );
-  const formattedMaxReturn = formatNaira(expectedReturnMaxKobo).replace(
-    '.00',
-    '',
-  );
+  const unitLabel = quantity === 1 ? 'unit' : 'units';
 
   return (
     <View style={cropStyles.container}>
-      <Text style={cropStyles.sectionLabel}>Investment Amount</Text>
-
-      <View style={cropStyles.inputBox}>
-        <Text style={cropStyles.currencyPrefix}>₦</Text>
-        <TextInput
-          value={amountNairaText}
-          onChangeText={onChangeAmountText}
-          keyboardType="number-pad"
-          placeholder="0"
-          placeholderTextColor={colors.textMuted}
-          style={cropStyles.amountInput}
-          maxLength={9}
-        />
-        {amountNairaText.length > 0 ? (
-          <Pressable
-            onPress={onClearAmount}
-            style={cropStyles.clearButton}
-            accessibilityLabel="Clear investment amount"
+      <View style={cropStyles.capacityCard}>
+        <View style={cropStyles.capacityHeaderRow}>
+          <Text style={cropStyles.capacityTitle}>Land Capacity</Text>
+          <Text
+            style={[
+              cropStyles.capacityProjectedText,
+              hasInsufficientLand ? cropStyles.capacityProjectedWarn : null,
+            ]}
           >
-            <X color={colors.textSecondary} size={14} strokeWidth={2.5} />
-          </Pressable>
+            {projectedUsedLandUnits} of {totalLandUnits} LU after this buy
+          </Text>
+        </View>
+
+        <View style={cropStyles.trackBar}>
+          <View
+            style={[cropStyles.usedSegment, { width: `${usedPercent}%` }]}
+          />
+          <View
+            style={[
+              hasInsufficientLand
+                ? cropStyles.orderSegmentWarn
+                : cropStyles.orderSegmentOk,
+              { width: `${orderPercent}%` },
+            ]}
+          />
+        </View>
+
+        <View style={cropStyles.capacityFooterRow}>
+          <Text style={cropStyles.capacityCaption}>
+            {usedLandUnits} LU used · {freeLandUnits} LU free
+          </Text>
+          <Text
+            style={[
+              cropStyles.capacityOrderDelta,
+              hasInsufficientLand ? cropStyles.capacityProjectedWarn : null,
+            ]}
+          >
+            +{requiredLandUnits} LU this order
+          </Text>
+        </View>
+
+        {hasInsufficientLand ? (
+          <View style={cropStyles.landWarnBanner}>
+            <View style={cropStyles.landWarnTextWrap}>
+              <AlertTriangle color={colors.error} size={15} />
+              <Text style={cropStyles.landWarnText}>
+                Needs {requiredLandUnits} LU — only {freeLandUnits} LU free.
+              </Text>
+            </View>
+            <Pressable
+              onPress={onPressManageLand}
+              style={cropStyles.manageLandLink}
+            >
+              <Text style={cropStyles.manageLandText}>Manage Plot</Text>
+              <ArrowRight color={colors.primary} size={12} strokeWidth={2.5} />
+            </Pressable>
+          </View>
         ) : null}
       </View>
 
-      <View style={cropStyles.presetRow}>
-        {CROP_AMOUNT_PRESETS_NAIRA.map((presetNaira) => {
-          const isSelected = safeCropNaira === presetNaira;
-          return (
-            <Pressable
-              key={presetNaira}
-              onPress={() => onSelectPreset(presetNaira)}
-              style={[
-                cropStyles.presetPill,
-                isSelected ? cropStyles.presetPillActive : null,
-              ]}
-            >
-              <Text
-                style={[
-                  cropStyles.presetLabel,
-                  isSelected ? cropStyles.presetLabelActive : null,
-                ]}
-              >
-                {formatPresetLabel(presetNaira)}
-              </Text>
-            </Pressable>
-          );
-        })}
+      <View style={cropStyles.stepperBlock}>
+        <Text style={cropStyles.sectionLabel}>
+          How many {assetName.toLowerCase()} units?
+        </Text>
+
+        <View style={cropStyles.stepperRow}>
+          <Pressable
+            onPress={onDecrement}
+            style={cropStyles.stepperButton}
+            accessibilityLabel="Decrease crop units"
+          >
+            <Minus color={colors.textPrimary} size={20} strokeWidth={2.5} />
+          </Pressable>
+
+          <Text selectable style={cropStyles.quantityValue}>
+            {quantity}
+          </Text>
+
+          <Pressable
+            onPress={onIncrement}
+            style={cropStyles.stepperButton}
+            accessibilityLabel="Increase crop units"
+          >
+            <Plus color={colors.textPrimary} size={20} strokeWidth={2.5} />
+          </Pressable>
+        </View>
       </View>
 
-      <Text style={cropStyles.receiveTitle}>You&apos;ll Receive</Text>
-
-      <View style={cropStyles.receiveCard}>
-        <View style={cropStyles.receiveTopRow}>
-          <View style={cropStyles.receiveLeft}>
-            <View style={cropStyles.receiveIconCircle}>
-              <Sprout color={colors.success} size={18} />
-            </View>
-            <View>
-              <Text style={cropStyles.receiveUnitsText}>
-                ~{estimatedUnitsLabel} of {assetName}
-              </Text>
-              <Text style={cropStyles.receiveCaption}>
-                Based on current price
-              </Text>
-            </View>
-          </View>
-
-          <View style={cropStyles.receiveRight}>
-            <Text style={cropStyles.receiveCaption}>Expected Return</Text>
-            <Text style={cropStyles.expectedReturnRange}>
-              {formattedMinReturn} – {formattedMaxReturn}
+      <View style={cropStyles.summaryStrip}>
+        <View style={cropStyles.summaryLeft}>
+          <Sprout color={colors.success} size={18} />
+          <View style={cropStyles.summaryTextBlock}>
+            <Text style={cropStyles.summaryTitle}>
+              {quantity} {unitLabel} of {assetName}
+            </Text>
+            <Text style={cropStyles.summarySubtitle}>
+              {formatNaira(baseCostKobo).replace('.00', '')} · all fees included
             </Text>
           </View>
         </View>
 
-        <View
-          style={
-            hasInsufficientLand
-              ? cropStyles.landWarnBanner
-              : cropStyles.landOkBanner
-          }
-        >
-          <View style={cropStyles.landStatusTextWrap}>
-            {hasInsufficientLand ? (
-              <AlertTriangle color={colors.error} size={15} />
-            ) : (
-              <Sprout color={colors.success} size={15} />
-            )}
-            <Text
-              style={
-                hasInsufficientLand
-                  ? cropStyles.landWarnText
-                  : cropStyles.landOkText
-              }
-            >
-              {hasInsufficientLand
-                ? `Needs ${requiredLandUnits} LU — only ${freeLandUnits} LU free on your plot.`
-                : `Reserves ${requiredLandUnits} LU of your ${freeLandUnits} free LU capacity.`}
-            </Text>
-          </View>
-
-          {hasInsufficientLand ? (
-            <Pressable
-              onPress={onPressSubscribeLand}
-              style={cropStyles.subscribeLandLink}
-            >
-              <Text style={cropStyles.subscribeLandText}>Subscribe Land</Text>
-              <ArrowRight color={colors.primary} size={12} strokeWidth={2.5} />
-            </Pressable>
-          ) : null}
+        <View style={cropStyles.summaryRight}>
+          <Text style={cropStyles.estSellLabel}>Est. Sell</Text>
+          <Text selectable style={cropStyles.estSellValue}>
+            {formatNaira(estimatedSellValueKobo).replace('.00', '')}
+          </Text>
         </View>
       </View>
     </View>

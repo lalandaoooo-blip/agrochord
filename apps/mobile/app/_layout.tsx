@@ -1,12 +1,18 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
+import {
+  DarkTheme,
+  DefaultTheme,
+  Stack,
+  type Theme,
+  ThemeProvider,
+} from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useAppTheme } from '@/hooks/use-app-theme';
 
 export default function RootLayout() {
-  const { isDark } = useAppTheme();
+  const { isDark, colors } = useAppTheme();
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -18,17 +24,74 @@ export default function RootLayout() {
       }),
   );
 
+  const navigationTheme = useMemo<Theme>(() => {
+    const baseTheme = isDark ? DarkTheme : DefaultTheme;
+    return {
+      ...baseTheme,
+      colors: {
+        ...baseTheme.colors,
+        background: colors.background,
+        card: colors.surface,
+        text: colors.textPrimary,
+        border: colors.border,
+        primary: colors.primary,
+      },
+    };
+  }, [colors, isDark]);
+
   return (
-    <SafeAreaProvider>
+    <SafeAreaProvider style={{ flex: 1, backgroundColor: colors.background }}>
       <QueryClientProvider client={queryClient}>
-        <StatusBar style={isDark ? 'light' : 'dark'} />
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="asset/[id]" />
-          <Stack.Screen name="buy/[id]" />
-          <Stack.Screen name="buy/success" />
-          <Stack.Screen name="hub/[feature]" />
-        </Stack>
+        <ThemeProvider value={navigationTheme}>
+          <StatusBar style={isDark ? 'light' : 'dark'} />
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              animation: 'slide_from_right',
+              contentStyle: { backgroundColor: colors.background },
+            }}
+          >
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="asset/[id]" />
+            <Stack.Screen name="holding/[id]" />
+            <Stack.Screen name="buy/[id]" />
+            <Stack.Screen name="buy/success" />
+            <Stack.Screen name="sell/[id]" />
+            <Stack.Screen name="process/[id]" />
+            <Stack.Screen name="process/status/[id]" />
+            <Stack.Screen name="eggs/[id]" />
+            <Stack.Screen name="returns/index" />
+            <Stack.Screen name="land/manage" />
+            <Stack.Screen name="shop/index" />
+            <Stack.Screen name="shop/[id]" />
+            <Stack.Screen name="shop/cart" />
+            <Stack.Screen name="shop/checkout" />
+            <Stack.Screen name="shop/order-success" />
+            <Stack.Screen name="shop/order/[id]" />
+            <Stack.Screen name="shop/seller/index" />
+            <Stack.Screen name="shop/seller/new" />
+            <Stack.Screen name="wallet/index" />
+            <Stack.Screen name="wallet/top-up" />
+            <Stack.Screen name="wallet/withdraw" />
+            <Stack.Screen name="wallet/transactions/index" />
+            <Stack.Screen name="wallet/transactions/[id]" />
+            <Stack.Screen name="settings/bulk-orders" />
+            <Stack.Screen name="settings/notifications" />
+            <Stack.Screen name="settings/verification" />
+            <Stack.Screen name="settings/security" />
+            <Stack.Screen name="settings/help" />
+            <Stack.Screen name="community/index" />
+            <Stack.Screen name="community/create" />
+            <Stack.Screen name="community/post/[id]" />
+            <Stack.Screen name="community/question/[id]" />
+            <Stack.Screen name="community/profile/[id]" />
+            <Stack.Screen name="profile/index" />
+            <Stack.Screen name="profile/edit" />
+            <Stack.Screen name="notifications/index" />
+            <Stack.Screen name="notifications/[id]" />
+            <Stack.Screen name="hub/[feature]" />
+          </Stack>
+        </ThemeProvider>
       </QueryClientProvider>
     </SafeAreaProvider>
   );

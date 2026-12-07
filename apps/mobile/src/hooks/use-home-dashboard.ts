@@ -1,42 +1,16 @@
-import type { HomeDashboardData, PortfolioTimeframe } from '@agrochord/types';
-import { useState } from 'react';
-
-const TIMEFRAME_ORDER: readonly PortfolioTimeframe[] = [
-  '7D',
-  '30D',
-  '90D',
-  '1Y',
-];
+import type { HomeDashboardData } from '@agrochord/types';
+import { useMemo, useState } from 'react';
+import {
+  MOCK_PORTFOLIO_SNAPSHOTS,
+  MOCK_UNREAD_NOTIFICATIONS_COUNT,
+} from '@/data/mock-portfolio';
+import { useNotificationsStore } from '@/stores/use-notifications-store';
+import { usePortfolioPreferencesStore } from '@/stores/use-portfolio-preferences-store';
 
 const MOCK_HOME_DASHBOARD: HomeDashboardData = {
-  unreadNotificationsCount: 2,
+  unreadNotificationsCount: MOCK_UNREAD_NOTIFICATIONS_COUNT,
   userDisplayName: 'Chidi',
-  snapshotsByTimeframe: {
-    '7D': {
-      totalValueKobo: 84_275_000,
-      changePercent: 3.8,
-      changeAmountKobo: 3_085_000,
-      sparklinePoints: [18, 24, 21, 30, 34, 33, 44],
-    },
-    '30D': {
-      totalValueKobo: 84_275_000,
-      changePercent: 12.5,
-      changeAmountKobo: 9_345_000,
-      sparklinePoints: [12, 26, 20, 35, 31, 46, 54],
-    },
-    '90D': {
-      totalValueKobo: 84_275_000,
-      changePercent: 21.4,
-      changeAmountKobo: 14_850_000,
-      sparklinePoints: [10, 16, 22, 19, 34, 42, 56],
-    },
-    '1Y': {
-      totalValueKobo: 84_275_000,
-      changePercent: 38.2,
-      changeAmountKobo: 23_290_000,
-      sparklinePoints: [8, 14, 18, 28, 32, 45, 60],
-    },
-  },
+  snapshotsByTimeframe: MOCK_PORTFOLIO_SNAPSHOTS,
   featuredSlides: [
     {
       id: 'slide-dairy-cattle',
@@ -97,40 +71,68 @@ const MOCK_HOME_DASHBOARD: HomeDashboardData = {
   ],
   holdings: [
     {
-      id: 'holding-cattle-10',
-      title: '10 Cattle',
-      quantity: 10,
-      changePercent: 14.2,
-      estimatedMaturityLabel: 'Est. Maturity: Dec 2026',
+      id: 'holding-cattle-2',
+      title: 'Cattle Investment',
+      quantity: 2,
+      changePercent: 8.3,
+      estimatedMaturityLabel: 'Expected in 6 months',
       statusLabel: 'Growing',
       imageKey: 'holding-cattle-herd',
+    },
+    {
+      id: 'holding-layer-hens',
+      title: 'Layer Hens',
+      quantity: 450,
+      changePercent: 6.2,
+      estimatedMaturityLabel: 'Week 49 of 72 · Eggs',
+      statusLabel: 'Growing',
+      imageKey: 'asset-layer-hens',
+    },
+    {
+      id: 'holding-maize-crop',
+      title: 'Maize Crop',
+      quantity: 6,
+      changePercent: 10.0,
+      estimatedMaturityLabel: 'Ready to sell or process',
+      statusLabel: 'Ready',
+      imageKey: 'asset-maize',
     },
   ],
 };
 
 export function useHomeDashboard() {
-  const [isBalanceHidden, setIsBalanceHidden] = useState(false);
-  const [selectedTimeframe, setSelectedTimeframe] =
-    useState<PortfolioTimeframe>('30D');
+  const isBalanceHidden = usePortfolioPreferencesStore(
+    (state) => state.isBalanceHidden,
+  );
+  const selectedTimeframe = usePortfolioPreferencesStore(
+    (state) => state.selectedTimeframe,
+  );
+  const toggleBalanceVisibility = usePortfolioPreferencesStore(
+    (state) => state.toggleBalanceVisibility,
+  );
+  const cycleTimeframe = usePortfolioPreferencesStore(
+    (state) => state.cycleTimeframe,
+  );
   const [activeFeaturedIndex, setActiveFeaturedIndex] = useState(0);
 
-  const toggleBalanceVisibility = () => {
-    setIsBalanceHidden((previous) => !previous);
-  };
-
-  const cycleTimeframe = () => {
-    setSelectedTimeframe((current) => {
-      const currentIndex = TIMEFRAME_ORDER.indexOf(current);
-      const nextIndex = (currentIndex + 1) % TIMEFRAME_ORDER.length;
-      return TIMEFRAME_ORDER[nextIndex] ?? '30D';
-    });
-  };
+  const notifications = useNotificationsStore((state) => state.notifications);
+  const unreadNotificationsCount = useMemo(
+    () => notifications.filter((entry) => !entry.isRead).length,
+    [notifications],
+  );
+  const dashboard = useMemo<HomeDashboardData>(
+    () => ({
+      ...MOCK_HOME_DASHBOARD,
+      unreadNotificationsCount,
+    }),
+    [unreadNotificationsCount],
+  );
 
   const activeSnapshot =
-    MOCK_HOME_DASHBOARD.snapshotsByTimeframe[selectedTimeframe];
+    dashboard.snapshotsByTimeframe[selectedTimeframe];
 
   return {
-    dashboard: MOCK_HOME_DASHBOARD,
+    dashboard,
     activeSnapshot,
     isBalanceHidden,
     toggleBalanceVisibility,

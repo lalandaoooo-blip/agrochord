@@ -1,38 +1,238 @@
-import { formatNaira } from '@agrochord/types';
-import { Text, View } from 'react-native';
-import { ScreenShell } from '@/components/screen-shell';
-import { TabPlaceholderCard } from '@/components/tab-placeholder-card';
-import { useAppTheme } from '@/hooks/use-app-theme';
+import {
+  AGROCHORD_RADII,
+  AGROCHORD_SPACING,
+  AGROCHORD_TYPOGRAPHY,
+  type AgrochordThemeColors,
+} from '@agrochord/design-tokens';
+import type { PortfolioHolding } from '@agrochord/types';
+import { FlashList } from '@shopify/flash-list';
+import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { ArrowRight } from 'lucide-react-native';
+import { Pressable, Text, View } from 'react-native';
+import { PortfolioHoldingCard } from '@/components/portfolio/portfolio-holding-card';
+import { PortfolioTopBar } from '@/components/portfolio/portfolio-top-bar';
+import { PortfolioValueCard } from '@/components/shared/portfolio-value-card';
+import { MOCK_ACTIVE_LAND_PLOT } from '@/data/mock-portfolio';
+import { useAppTheme, useThemedStyles } from '@/hooks/use-app-theme';
+import { usePortfolio } from '@/hooks/use-portfolio';
+
+function createPortfolioScreenStyles(colors: AgrochordThemeColors) {
+  return {
+    screenContainer: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    listContent: {
+      paddingBottom: AGROCHORD_SPACING.xxl + 24,
+      backgroundColor: colors.background,
+    },
+    headerExtension: {
+      backgroundColor: colors.brandForest,
+      paddingTop: AGROCHORD_SPACING.xxs,
+      marginTop: -2,
+    },
+    cardPaddingWrap: {
+      paddingHorizontal: AGROCHORD_SPACING.md,
+    },
+    sheetTopCurve: {
+      height: 20,
+      marginTop: AGROCHORD_SPACING.md,
+      backgroundColor: colors.background,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+    },
+    listItemPadding: {
+      paddingHorizontal: AGROCHORD_SPACING.md,
+    },
+    itemSeparator: {
+      height: AGROCHORD_SPACING.md - 2,
+    },
+    emptyCard: {
+      backgroundColor: colors.surface,
+      borderRadius: AGROCHORD_RADII.xl,
+      borderCurve: 'continuous' as const,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: AGROCHORD_SPACING.md,
+      paddingVertical: AGROCHORD_SPACING.xl,
+      alignItems: 'center' as const,
+      gap: AGROCHORD_SPACING.xs,
+    },
+    emptyTitle: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.md,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
+      color: colors.textPrimary,
+    },
+    emptySubtitle: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.sm,
+      color: colors.textSecondary,
+      textAlign: 'center' as const,
+    },
+    plotFooterWrap: {
+      paddingHorizontal: AGROCHORD_SPACING.md,
+      paddingTop: AGROCHORD_SPACING.md,
+    },
+    plotCard: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: AGROCHORD_RADII.xl,
+      borderCurve: 'continuous' as const,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: AGROCHORD_SPACING.md,
+      gap: AGROCHORD_SPACING.xs + 2,
+    },
+    plotTopRow: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      justifyContent: 'space-between' as const,
+    },
+    plotTitle: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.md,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
+      color: colors.textPrimary,
+    },
+    plotManageLink: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      gap: 4,
+    },
+    plotManageText: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs + 1,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
+      color: colors.primary,
+    },
+    plotSubtitle: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs + 1,
+      color: colors.textSecondary,
+      fontVariant: [...AGROCHORD_TYPOGRAPHY.tabularNums],
+    },
+    plotBarTrack: {
+      height: 7,
+      borderRadius: 4,
+      backgroundColor: colors.surface,
+      overflow: 'hidden' as const,
+    },
+    plotBarFill: {
+      height: 7,
+      borderRadius: 4,
+      backgroundColor: colors.success,
+    },
+  };
+}
 
 export default function PortfolioScreen() {
-  const { styles } = useAppTheme();
+  const router = useRouter();
+  const { colors } = useAppTheme();
+  const screenStyles = useThemedStyles(createPortfolioScreenStyles);
+  const {
+    activeSnapshot,
+    selectedFilter,
+    setSelectedFilter,
+    filteredHoldings,
+    unreadNotificationsCount,
+    isBalanceHidden,
+    toggleBalanceVisibility,
+    selectedTimeframe,
+    cycleTimeframe,
+  } = usePortfolio();
 
   return (
-    <ScreenShell
-      header={
-        <View>
-          <Text style={styles.screenTitle}>Portfolio</Text>
-          <Text style={styles.screenSubtitle}>
-            Asset performance, growth & maturity
-          </Text>
-        </View>
-      }
-    >
-      <View style={styles.heroCard}>
-        <Text style={styles.heroLabel}>Net Asset Value</Text>
-        <Text selectable style={styles.heroAmount}>
-          {formatNaira(84_275_000)}
-        </Text>
-        <Text style={styles.heroMetaText}>
-          +12.5% (+₦93,450.00) • 30D return
-        </Text>
-      </View>
+    <View style={screenStyles.screenContainer}>
+      <StatusBar style="light" />
 
-      <TabPlaceholderCard
-        title="Holdings & Eligibility Actions"
-        description="Full Robinhood-inspired portfolio breakdown, sell, processing, and physical delivery flows will be built right after the Home screen."
-        phaseLabel="Next Screen"
+      <PortfolioTopBar
+        unreadNotificationsCount={unreadNotificationsCount}
+        selectedFilter={selectedFilter}
+        onSelectFilter={setSelectedFilter}
       />
-    </ScreenShell>
+
+      <FlashList
+        data={filteredHoldings}
+        keyExtractor={(holding: PortfolioHolding) => holding.id}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={screenStyles.listContent}
+        ListHeaderComponent={
+          <View style={screenStyles.headerExtension}>
+            <View style={screenStyles.cardPaddingWrap}>
+              <PortfolioValueCard
+                snapshot={activeSnapshot}
+                selectedTimeframe={selectedTimeframe}
+                isBalanceHidden={isBalanceHidden}
+                onToggleBalance={toggleBalanceVisibility}
+                onCycleTimeframe={cycleTimeframe}
+              />
+            </View>
+            <View style={screenStyles.sheetTopCurve} />
+          </View>
+        }
+        ItemSeparatorComponent={() => (
+          <View style={screenStyles.itemSeparator} />
+        )}
+        renderItem={({ item }) => (
+          <View style={screenStyles.listItemPadding}>
+            <PortfolioHoldingCard
+              holding={item}
+              onPress={() =>
+                router.push({
+                  pathname: '/holding/[id]',
+                  params: { id: item.id },
+                })
+              }
+            />
+          </View>
+        )}
+        ListEmptyComponent={
+          <View style={screenStyles.listItemPadding}>
+            <View style={screenStyles.emptyCard}>
+              <Text style={screenStyles.emptyTitle}>
+                No {selectedFilter.toLowerCase()} holdings
+              </Text>
+              <Text style={screenStyles.emptySubtitle}>
+                Switch filter tabs or explore the Markets tab to add new farm
+                assets.
+              </Text>
+            </View>
+          </View>
+        }
+        ListFooterComponent={
+          <View style={screenStyles.plotFooterWrap}>
+            <Pressable
+              onPress={() => router.push('/land/manage')}
+              style={screenStyles.plotCard}
+            >
+              <View style={screenStyles.plotTopRow}>
+                <Text style={screenStyles.plotTitle}>
+                  My Plot · {MOCK_ACTIVE_LAND_PLOT.planName}
+                </Text>
+                <View style={screenStyles.plotManageLink}>
+                  <Text style={screenStyles.plotManageText}>Manage</Text>
+                  <ArrowRight color={colors.primary} size={14} />
+                </View>
+              </View>
+              <Text style={screenStyles.plotSubtitle}>
+                {MOCK_ACTIVE_LAND_PLOT.usedLandUnits} of{' '}
+                {MOCK_ACTIVE_LAND_PLOT.totalLandUnits} land units used
+              </Text>
+              <View style={screenStyles.plotBarTrack}>
+                <View
+                  style={[
+                    screenStyles.plotBarFill,
+                    {
+                      width: `${Math.min(
+                        100,
+                        (MOCK_ACTIVE_LAND_PLOT.usedLandUnits /
+                          MOCK_ACTIVE_LAND_PLOT.totalLandUnits) *
+                          100,
+                      )}%`,
+                    },
+                  ]}
+                />
+              </View>
+            </Pressable>
+          </View>
+        }
+      />
+    </View>
   );
 }

@@ -60,11 +60,6 @@ function createRowStyles(colors: AgrochordThemeColors) {
       color: colors.textPrimary,
       flexShrink: 1,
     },
-    assetMetaInline: {
-      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs,
-      lineHeight: 16,
-      color: colors.textMuted,
-    },
     priceRow: {
       flexDirection: 'row' as const,
       alignItems: 'baseline' as const,
@@ -104,6 +99,29 @@ function createRowStyles(colors: AgrochordThemeColors) {
       color: colors.error,
       fontVariant: [...AGROCHORD_TYPOGRAPHY.tabularNums],
     },
+    deltaRow: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      gap: 6,
+    },
+    regionBadgeText: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs,
+      lineHeight: 16,
+      color: colors.textMuted,
+      flexShrink: 1,
+    },
+    riskTagPill: {
+      paddingHorizontal: 6,
+      paddingVertical: 1,
+      borderRadius: AGROCHORD_RADII.pill,
+      backgroundColor: colors.surfaceSecondary,
+    },
+    riskTagText: {
+      fontSize: 10,
+      lineHeight: 14,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.semibold,
+      color: colors.textSecondary,
+    },
     chartColumn: {
       alignItems: 'flex-end' as const,
       gap: 3,
@@ -140,6 +158,7 @@ export function MarketAssetRow({
   const rowStyles = useThemedStyles(createRowStyles);
 
   const isLandPlan = asset.category === 'Land';
+  const isPlantation = asset.category === 'Plantations';
   const isPositive = asset.changePercent >= 0;
   const chartColor = isPositive ? colors.success : colors.error;
   const formattedDelta = isPositive
@@ -160,11 +179,6 @@ export function MarketAssetRow({
             <Text style={rowStyles.assetName} numberOfLines={1}>
               {asset.name}
             </Text>
-            {!isLandPlan && asset.subtitle ? (
-              <Text style={rowStyles.assetMetaInline} numberOfLines={1}>
-                · {asset.subtitle}
-              </Text>
-            ) : null}
           </View>
 
           <View style={rowStyles.priceRow}>
@@ -181,13 +195,25 @@ export function MarketAssetRow({
               {asset.subtitle}
             </Text>
           ) : (
-            <Text
-              style={
-                isPositive ? rowStyles.deltaPositive : rowStyles.deltaNegative
-              }
-            >
-              {formattedDelta}
-            </Text>
+            <View style={rowStyles.deltaRow}>
+              <Text
+                style={
+                  isPositive ? rowStyles.deltaPositive : rowStyles.deltaNegative
+                }
+              >
+                {formattedDelta}
+              </Text>
+              <View style={rowStyles.riskTagPill}>
+                <Text style={rowStyles.riskTagText}>
+                  {asset.riskLevel.replace(' Risk', '')}
+                </Text>
+              </View>
+              {asset.regionTag ? (
+                <Text style={rowStyles.regionBadgeText} numberOfLines={1}>
+                  · {asset.regionTag}
+                </Text>
+              ) : null}
+            </View>
           )}
         </View>
 
@@ -196,6 +222,12 @@ export function MarketAssetRow({
             <View style={rowStyles.capacityPill}>
               <Text style={rowStyles.capacityPillText}>
                 {asset.landCapacityUnits} LU
+              </Text>
+            </View>
+          ) : isPlantation && asset.treesPerUnit !== undefined ? (
+            <View style={rowStyles.capacityPill}>
+              <Text style={rowStyles.capacityPillText}>
+                {asset.treesPerUnit} trees
               </Text>
             </View>
           ) : (
@@ -210,7 +242,7 @@ export function MarketAssetRow({
             />
           )}
           <Text style={rowStyles.timeframeCaption}>
-            {asset.timeframeCaption}
+            {isPlantation ? '1–3 yr lease' : asset.timeframeCaption}
           </Text>
         </View>
       </Pressable>

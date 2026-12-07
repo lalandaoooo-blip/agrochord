@@ -8,6 +8,9 @@ import {
   type LandSubscriptionOption,
   type LandSubscriptionPeriodMonths,
   type OrderReceipt,
+  type PlantationLeaseOption,
+  type PlantationLeasePeriodYears,
+  type PlantationLeasePerk,
 } from '@agrochord/types';
 import { useMemo, useState } from 'react';
 import { getAssetDetailById } from '@/hooks/use-asset-detail';
@@ -28,9 +31,14 @@ export const LAND_SUBSCRIPTION_OPTIONS: readonly LandSubscriptionOption[] = [
   { months: 12, label: '1 Year' },
 ];
 
-const MAX_LIVESTOCK_QUANTITY = 50;
-const MIN_LIVESTOCK_QUANTITY = 1;
-const MIN_CROP_NAIRA = 1_000;
+export const PLANTATION_LEASE_OPTIONS: readonly PlantationLeaseOption[] = [
+  { years: 1, label: '1 Year' },
+  { years: 2, label: '2 Years' },
+  { years: 3, label: '3 Years' },
+];
+
+const MAX_ASSET_QUANTITY = 50;
+const MIN_ASSET_QUANTITY = 1;
 
 function resolveCheckoutMethod(asset: AssetDetailData): CheckoutMethod {
   if (asset.category === 'Crops') {
@@ -38,6 +46,9 @@ function resolveCheckoutMethod(asset: AssetDetailData): CheckoutMethod {
   }
   if (asset.category === 'Land') {
     return 'subscription';
+  }
+  if (asset.category === 'Plantations') {
+    return 'plantation_lease';
   }
   return 'quantity';
 }
@@ -48,6 +59,15 @@ function resolveHeroMetadata(asset: AssetDetailData) {
       topBarTitle: `Subscribe ${asset.name}`,
       heroBadgeLabel: 'Recommended',
       heroTitle: `${asset.name} Plan`,
+      heroSubtitle: asset.tagline,
+    };
+  }
+
+  if (asset.category === 'Plantations') {
+    return {
+      topBarTitle: `Lease ${asset.name}`,
+      heroBadgeLabel: 'Established Plantation',
+      heroTitle: `${asset.name} Plantation`,
       heroSubtitle: asset.tagline,
     };
   }
@@ -94,6 +114,29 @@ function buildMetricsStrip(asset: AssetDetailData): readonly BuyMetricItem[] {
         iconKey: 'capacity',
         value: `${asset.landCapacityUnits ?? 5} LU`,
         label: 'Capacity',
+      },
+    ];
+  }
+
+  if (asset.category === 'Plantations') {
+    return [
+      {
+        id: 'price',
+        iconKey: 'price',
+        value: `${formattedUnitPrice}/yr`,
+        label: 'Annual Rate',
+      },
+      {
+        id: 'trees',
+        iconKey: 'capacity',
+        value: `${asset.treesPerUnit ?? 5} / unit`,
+        label: 'Trees',
+      },
+      {
+        id: 'area',
+        iconKey: 'area',
+        value: `${asset.unitAreaSqm ?? 350} sqm`,
+        label: 'Plot Area',
       },
     ];
   }
@@ -175,6 +218,37 @@ function buildLandPerks(asset: AssetDetailData): readonly LandPlanPerk[] {
   ];
 }
 
+function buildPlantationPerks(
+  asset: AssetDetailData,
+  unitCount: number,
+  leaseYears: PlantationLeasePeriodYears,
+): readonly PlantationLeasePerk[] {
+  const totalTrees = unitCount * (asset.treesPerUnit ?? 5);
+  const totalSqm = unitCount * (asset.unitAreaSqm ?? 350);
+  const yearLabel = leaseYears === 1 ? '1 year' : `${leaseYears} years`;
+
+  return [
+    {
+      id: 'trees',
+      iconKey: 'trees',
+      title: `${totalTrees} Mature Trees · ${totalSqm} sqm`,
+      subtitle: 'Dedicated established trees allocated immediately',
+    },
+    {
+      id: 'yield',
+      iconKey: 'yield',
+      title: '100% Harvest Ownership · No Land Plan Needed',
+      subtitle: `Every harvest from these trees belongs to you for ${yearLabel}`,
+    },
+    {
+      id: 'renewal',
+      iconKey: 'renewal',
+      title: 'Priority Lease Renewal Before Expiry',
+      subtitle: 'Automated reminders sent 60, 30, and 7 days prior to expiry',
+    },
+  ];
+}
+
 function formatOrderTimestamp(date: Date): {
   dateStamp: string;
   displayLabel: string;
@@ -198,16 +272,62 @@ function formatOrderTimestamp(date: Date): {
   };
 }
 
-export function useBuyAsset(assetId: string) {
+function allocateInclusiveBreakdown(
+  totalKobo: number,
+  secondarySpecs: readonly {
+    id: string;
+    label: string;
+    rate: number;
+    iconKey: CostBreakdownLine['iconKey'];
+  }[],
+  primaryLine: {
+    id: string;
+    label: string;
+    iconKey: CostBreakdownLine['iconKey'];
+  },
+): readonly CostBreakdownLine[] {
+  let allocatedSecondaryKobo = 0;
+  const secondaryLines: CostBreakdownLine[] = secondarySpecs.map((spec) => {
+    const amountKobo = Math.round(totalKobo * spec.rate);
+    allocatedSecondaryKobo += amountKobo;
+    return {
+      id: spec.id,
+      label: spec.label,
+      amountKobo,
+      iconKey: spec.iconKey,
+    };
+  });
+
+  const primaryAmountKobo = Math.max(0, totalKobo - allocatedSecondaryKobo);
+  return [
+    {
+      id: primaryLine.id,
+      label: primaryLine.label,
+      amountKobo: primaryAmountKobo,
+      iconKey: primaryLine.iconKey,
+    },
+    ...secondaryLines,
+  ];
+}
+
+export function useBuyAsset(assetId: string, initialQuantity?: number) {
   const asset = useMemo(() => getAssetDetailById(assetId), [assetId]);
   const checkoutMethod = useMemo(() => resolveCheckoutMethod(asset), [asset]);
 
-  const [quantity, setQuantity] = useState<number>(
-    asset.id === 'cattle' ? 2 : 1,
-  );
-  const [amountNairaText, setAmountNairaText] = useState<string>('100000');
+  const resolvedInitialQuantity =
+    initialQuantity !== undefined &&
+    Number.isFinite(initialQuantity) &&
+    initialQuantity >= MIN_ASSET_QUANTITY
+      ? Math.min(MAX_ASSET_QUANTITY, Math.floor(initialQuantity))
+      : asset.id === 'cattle'
+        ? 2
+        : 1;
+
+  const [quantity, setQuantity] = useState<number>(resolvedInitialQuantity);
   const [selectedMonths, setSelectedMonths] =
     useState<LandSubscriptionPeriodMonths>(1);
+  const [selectedLeaseYears, setSelectedLeaseYears] =
+    useState<PlantationLeasePeriodYears>(1);
   const [isBreakdownExpanded, setIsBreakdownExpanded] = useState<boolean>(true);
   const [hasAcceptedTerms, setHasAcceptedTerms] = useState<boolean>(false);
   const [isOutcomesModalVisible, setIsOutcomesModalVisible] =
@@ -216,24 +336,11 @@ export function useBuyAsset(assetId: string) {
     useState<boolean>(false);
 
   const decrementQuantity = () => {
-    setQuantity((previous) => Math.max(MIN_LIVESTOCK_QUANTITY, previous - 1));
+    setQuantity((previous) => Math.max(MIN_ASSET_QUANTITY, previous - 1));
   };
 
   const incrementQuantity = () => {
-    setQuantity((previous) => Math.min(MAX_LIVESTOCK_QUANTITY, previous + 1));
-  };
-
-  const updateAmountNairaText = (rawText: string) => {
-    const digitsOnly = rawText.replace(/[^0-9]/g, '');
-    setAmountNairaText(digitsOnly);
-  };
-
-  const selectAmountPreset = (presetNaira: number) => {
-    setAmountNairaText(String(presetNaira));
-  };
-
-  const clearAmountText = () => {
-    setAmountNairaText('');
+    setQuantity((previous) => Math.min(MAX_ASSET_QUANTITY, previous + 1));
   };
 
   const toggleBreakdownExpanded = () => {
@@ -244,142 +351,170 @@ export function useBuyAsset(assetId: string) {
     setHasAcceptedTerms((previous) => !previous);
   };
 
-  const parsedCropNaira = Number.parseInt(amountNairaText || '0', 10);
-  const safeCropNaira = Number.isFinite(parsedCropNaira) ? parsedCropNaira : 0;
-
   const baseCostKobo = useMemo(() => {
-    if (checkoutMethod === 'quantity') {
+    if (checkoutMethod === 'quantity' || checkoutMethod === 'amount') {
       return asset.unitPriceKobo * quantity;
     }
-    if (checkoutMethod === 'amount') {
-      return safeCropNaira * 100;
+    if (checkoutMethod === 'plantation_lease') {
+      return asset.unitPriceKobo * quantity * selectedLeaseYears;
     }
     return asset.unitPriceKobo * selectedMonths;
   }, [
     asset.unitPriceKobo,
     checkoutMethod,
     quantity,
-    safeCropNaira,
+    selectedLeaseYears,
     selectedMonths,
   ]);
 
-  const estimatedUnits =
-    checkoutMethod === 'amount' && asset.unitPriceKobo > 0
-      ? baseCostKobo / asset.unitPriceKobo
-      : 0;
-  const estimatedUnitsLabel =
-    estimatedUnits > 0 ? `${estimatedUnits.toFixed(1)} units` : '0.0 units';
-
-  const requiredLandUnits =
-    checkoutMethod === 'amount' && estimatedUnits > 0
-      ? Math.max(
-          1,
-          Math.ceil(estimatedUnits * (asset.requiredLandUnits ?? 1)),
-        )
-      : 0;
+  const totalLandUnits = asset.userTotalLandUnits ?? 10;
   const freeLandUnits = asset.userFreeLandUnits ?? 4;
+  const usedLandUnits = Math.max(0, totalLandUnits - freeLandUnits);
+  const requiredLandUnits =
+    checkoutMethod === 'amount'
+      ? quantity * (asset.requiredLandUnits ?? 1)
+      : 0;
+  const projectedUsedLandUnits = usedLandUnits + requiredLandUnits;
   const hasInsufficientLand =
     checkoutMethod === 'amount' && requiredLandUnits > freeLandUnits;
 
+  const estimatedSellValueKobo = Math.round(baseCostKobo * 1.2);
   const expectedReturnMinKobo = Math.round(baseCostKobo * 1.15);
   const expectedReturnMaxKobo = Math.round(baseCostKobo * 1.25);
 
   const breakdownLines = useMemo<readonly CostBreakdownLine[]>(() => {
-    if (checkoutMethod === 'quantity') {
-      const feedKobo = Math.round(baseCostKobo * 0.2);
-      const vetKobo = Math.round(baseCostKobo * 0.1);
-      const managementKobo = Math.round(baseCostKobo * 0.07);
-      const insuranceKobo = Math.round(baseCostKobo * 0.05);
-      const platformFeeKobo = Math.round(baseCostKobo * 0.02);
+    const unitLabel = quantity === 1 ? 'unit' : 'units';
 
-      return [
+    if (checkoutMethod === 'quantity') {
+      return allocateInclusiveBreakdown(
+        baseCostKobo,
+        [
+          {
+            id: 'feed',
+            label: 'Feed & Nutrition (30%)',
+            rate: 0.3,
+            iconKey: 'feed',
+          },
+          {
+            id: 'vet',
+            label: 'Veterinary & Farm Care (8%)',
+            rate: 0.08,
+            iconKey: 'veterinary',
+          },
+          {
+            id: 'management',
+            label: 'Farm Management (7%)',
+            rate: 0.07,
+            iconKey: 'management',
+          },
+          {
+            id: 'insurance',
+            label: 'Insurance Premium (5%)',
+            rate: 0.05,
+            iconKey: 'insurance',
+          },
+          {
+            id: 'platform',
+            label: 'Platform Fee (8%)',
+            rate: 0.08,
+            iconKey: 'platform',
+          },
+        ],
         {
           id: 'asset-cost',
-          label: `${asset.name.replace('Premium ', '')} Cost (${quantity} ${quantity === 1 ? 'unit' : 'units'})`,
-          amountKobo: baseCostKobo,
+          label: `${asset.name.replace('Premium ', '')} Cost (42% · ${quantity} ${unitLabel})`,
           iconKey: 'asset',
         },
-        {
-          id: 'feed',
-          label: 'Feed & Nutrition',
-          amountKobo: feedKobo,
-          iconKey: 'feed',
-        },
-        {
-          id: 'vet',
-          label: 'Veterinary & Farm Care',
-          amountKobo: vetKobo,
-          iconKey: 'veterinary',
-        },
-        {
-          id: 'management',
-          label: 'Farm Management',
-          amountKobo: managementKobo,
-          iconKey: 'management',
-        },
-        {
-          id: 'insurance',
-          label: 'Insurance Premium (5%)',
-          amountKobo: insuranceKobo,
-          iconKey: 'insurance',
-        },
-        {
-          id: 'platform',
-          label: 'Platform Fee (2%)',
-          amountKobo: platformFeeKobo,
-          iconKey: 'platform',
-        },
-      ];
+      );
     }
 
     if (checkoutMethod === 'amount') {
-      const operationsKobo = Math.round(baseCostKobo * 0.08);
-      const insuranceKobo = Math.round(baseCostKobo * 0.05);
-      const platformFeeKobo = Math.round(baseCostKobo * 0.02);
-
-      return [
+      return allocateInclusiveBreakdown(
+        baseCostKobo,
+        [
+          {
+            id: 'feed',
+            label: 'Nutrition & Irrigation (30%)',
+            rate: 0.3,
+            iconKey: 'feed',
+          },
+          {
+            id: 'vet',
+            label: 'Farm Care (8%)',
+            rate: 0.08,
+            iconKey: 'veterinary',
+          },
+          {
+            id: 'management',
+            label: 'Farm Management (7%)',
+            rate: 0.07,
+            iconKey: 'management',
+          },
+          {
+            id: 'insurance',
+            label: 'Insurance Premium (5%)',
+            rate: 0.05,
+            iconKey: 'insurance',
+          },
+          {
+            id: 'platform',
+            label: 'Platform Fee (8%)',
+            rate: 0.08,
+            iconKey: 'platform',
+          },
+        ],
         {
           id: 'asset-cost',
-          label: `${asset.name} (${estimatedUnitsLabel})`,
-          amountKobo: baseCostKobo,
+          label: `Seed & Inputs (42% · ${quantity} ${unitLabel})`,
           iconKey: 'asset',
         },
+      );
+    }
+
+    if (checkoutMethod === 'plantation_lease') {
+      const yearLabel = selectedLeaseYears === 1 ? 'yr' : 'yrs';
+      return allocateInclusiveBreakdown(
+        baseCostKobo,
+        [
+          {
+            id: 'operations',
+            label: 'Estate Agronomy & Harvest Ops (29%)',
+            rate: 0.29,
+            iconKey: 'operations',
+          },
+          {
+            id: 'management',
+            label: 'Estate Management (10%)',
+            rate: 0.1,
+            iconKey: 'management',
+          },
+          {
+            id: 'insurance',
+            label: 'Insurance Premium (5%)',
+            rate: 0.05,
+            iconKey: 'insurance',
+          },
+          {
+            id: 'platform',
+            label: 'Platform Fee (8%)',
+            rate: 0.08,
+            iconKey: 'platform',
+          },
+        ],
         {
-          id: 'operations',
-          label: 'Farm Operations',
-          amountKobo: operationsKobo,
-          iconKey: 'operations',
+          id: 'asset-cost',
+          label: `Mature Tree Lease (48% · ${quantity} ${unitLabel} × ${selectedLeaseYears} ${yearLabel})`,
+          iconKey: 'asset',
         },
-        {
-          id: 'insurance',
-          label: 'Insurance Premium (5%)',
-          amountKobo: insuranceKobo,
-          iconKey: 'insurance',
-        },
-        {
-          id: 'platform',
-          label: 'Platform Fee (2%)',
-          amountKobo: platformFeeKobo,
-          iconKey: 'platform',
-        },
-      ];
+      );
     }
 
     return [];
-  }, [asset.name, baseCostKobo, checkoutMethod, estimatedUnitsLabel, quantity]);
+  }, [asset.name, baseCostKobo, checkoutMethod, quantity, selectedLeaseYears]);
 
-  const grandTotalKobo = useMemo(() => {
-    if (checkoutMethod === 'subscription') {
-      return baseCostKobo;
-    }
-    return breakdownLines.reduce(
-      (accumulator, line) => accumulator + line.amountKobo,
-      0,
-    );
-  }, [baseCostKobo, breakdownLines, checkoutMethod]);
+  const grandTotalKobo = baseCostKobo;
 
-  const hasValidCropAmount =
-    checkoutMethod !== 'amount' || safeCropNaira >= MIN_CROP_NAIRA;
+  const hasValidCropAmount = quantity >= MIN_ASSET_QUANTITY;
   const hasInsufficientWallet = grandTotalKobo > MOCK_WALLET_BALANCE_KOBO;
 
   const canSubmitOrder =
@@ -392,14 +527,24 @@ export function useBuyAsset(assetId: string) {
   const heroMeta = useMemo(() => resolveHeroMetadata(asset), [asset]);
   const metrics = useMemo(() => buildMetricsStrip(asset), [asset]);
   const planPerks = useMemo(() => buildLandPerks(asset), [asset]);
+  const plantationPerks = useMemo(
+    () => buildPlantationPerks(asset, quantity, selectedLeaseYears),
+    [asset, quantity, selectedLeaseYears],
+  );
 
   const termsText =
     checkoutMethod === 'subscription'
       ? 'I agree to the terms and 60-day grace renewal policy for this land subscription.'
-      : 'I understand the possible outcomes and agree to proceed with this investment.';
+      : checkoutMethod === 'plantation_lease'
+        ? 'I agree to the plantation lease terms, harvest attribution policy, and expiry renewal schedule.'
+        : 'I understand the possible outcomes and agree to proceed with this investment.';
 
   const ctaLabel =
-    checkoutMethod === 'subscription' ? 'Subscribe Now' : 'Buy Now';
+    checkoutMethod === 'subscription'
+      ? 'Subscribe Now'
+      : checkoutMethod === 'plantation_lease'
+        ? 'Lease Now'
+        : 'Buy Now';
 
   const submitOrder = (): OrderReceipt => {
     const timestamp = new Date();
@@ -410,17 +555,25 @@ export function useBuyAsset(assetId: string) {
         (option) => option.months === selectedMonths,
       ) ?? LAND_SUBSCRIPTION_OPTIONS[0]!;
 
-    let badgeLabel = `${quantity} ${quantity === 1 ? 'Unit' : 'Units'}`;
+    const unitLabel = quantity === 1 ? 'Unit' : 'Units';
+    let badgeLabel = `${quantity} ${unitLabel}`;
     let headline = 'Order Successful!';
     let confirmationMessage = `Your ${asset.name.toLowerCase()} investment has been processed successfully.`;
 
     if (checkoutMethod === 'amount') {
-      badgeLabel = estimatedUnitsLabel;
+      badgeLabel = `${quantity} ${unitLabel} · ${requiredLandUnits} LU`;
       confirmationMessage = `Your ${asset.name.toLowerCase()} order (${requiredLandUnits} LU reserved) has been processed successfully.`;
     } else if (checkoutMethod === 'subscription') {
       badgeLabel = `${selectedOption.label} · ${asset.landCapacityUnits ?? 5} LU`;
       headline = 'Subscription Active!';
       confirmationMessage = `Your ${asset.name.toLowerCase()} farmland subscription is now active.`;
+    } else if (checkoutMethod === 'plantation_lease') {
+      const yearLabel =
+        selectedLeaseYears === 1 ? '1 Year' : `${selectedLeaseYears} Years`;
+      const totalTrees = quantity * (asset.treesPerUnit ?? 5);
+      badgeLabel = `${quantity} ${unitLabel} · ${yearLabel}`;
+      headline = 'Plantation Lease Active!';
+      confirmationMessage = `Your ${asset.name.toLowerCase()} lease (${totalTrees} mature trees for ${yearLabel.toLowerCase()}) is now active. All harvests belong to you until expiry.`;
     }
 
     const receipt: OrderReceipt = {
@@ -451,25 +604,26 @@ export function useBuyAsset(assetId: string) {
     heroSubtitle: heroMeta.heroSubtitle,
     metrics,
     planPerks,
+    plantationPerks,
     quantity,
     decrementQuantity,
     incrementQuantity,
-    amountNairaText,
-    safeCropNaira,
-    updateAmountNairaText,
-    selectAmountPreset,
-    clearAmountText,
     selectedMonths,
     setSelectedMonths,
+    selectedLeaseYears,
+    setSelectedLeaseYears,
     baseCostKobo,
     breakdownLines,
     grandTotalKobo,
     isBreakdownExpanded,
     toggleBreakdownExpanded,
-    estimatedUnitsLabel,
     requiredLandUnits,
+    usedLandUnits,
+    totalLandUnits,
+    projectedUsedLandUnits,
     freeLandUnits,
     hasInsufficientLand,
+    estimatedSellValueKobo,
     expectedReturnMinKobo,
     expectedReturnMaxKobo,
     hasAcceptedTerms,
