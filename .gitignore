@@ -10,4 +10,8 @@ coverage
 android
 ios
 .DS_Store
+agrochord_github_key*
+agrochord_key.txt*
+*.pem
+*.key
 
