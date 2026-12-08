@@ -12,3 +12,4 @@ export * from './settings';
 export * from './community';
 export * from './icons';
 export * from './notifications';
+export * from './mini-farm';

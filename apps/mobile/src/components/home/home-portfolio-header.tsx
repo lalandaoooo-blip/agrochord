@@ -8,13 +8,12 @@ import type {
   PortfolioSnapshot,
   PortfolioTimeframe,
 } from '@agrochord/types';
-import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { Bell, User } from 'lucide-react-native';
 import { Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AgrochordLogoSvg } from '@/components/shared/agrochord-logo-svg';
 import { PortfolioValueCard } from '@/components/shared/portfolio-value-card';
-import { ASSET_IMAGES } from '@/constants/asset-images';
 import { useThemedStyles } from '@/hooks/use-app-theme';
 
 interface HomeTopBarProps {
@@ -47,19 +46,6 @@ function createHeaderStyles(colors: AgrochordThemeColors) {
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
       gap: AGROCHORD_SPACING.xs + 2,
-    },
-    logoCircle: {
-      width: 34,
-      height: 34,
-      borderRadius: 17,
-      backgroundColor: colors.brandDeep,
-      overflow: 'hidden' as const,
-      borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.14)',
-    },
-    logoImage: {
-      width: 34,
-      height: 34,
     },
     brandTitle: {
       fontSize: AGROCHORD_TYPOGRAPHY.sizes.xl,
@@ -139,13 +125,7 @@ export function HomeTopBar({ unreadNotificationsCount }: HomeTopBarProps) {
     <SafeAreaView edges={['top']} style={headerStyles.stickyTopSafeArea}>
       <View style={headerStyles.topBar}>
         <View style={headerStyles.brandRow}>
-          <View style={headerStyles.logoCircle}>
-            <Image
-              source={ASSET_IMAGES['agrochord-logo']}
-              style={headerStyles.logoImage}
-              contentFit="cover"
-            />
-          </View>
+          <AgrochordLogoSvg size={34} />
           <Text style={headerStyles.brandTitle}>Agrochord</Text>
         </View>
 

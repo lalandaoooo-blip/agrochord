@@ -58,9 +58,9 @@ const TOP_ROW_ITEMS: readonly HubMenuItem[] = [
 
 const MIDDLE_ROW_ITEMS: readonly HubMenuItem[] = [
   {
-    slug: 'land-plans',
-    label: 'Land Plans',
-    svgKey: 'land-plans',
+    slug: 'settings',
+    label: 'Settings',
+    svgKey: 'settings',
     orbIndex: 3,
   },
   {
@@ -391,6 +391,8 @@ export function CenterHubMenu({ visible, onClose }: CenterHubMenuProps) {
     (slug: string) => {
       if (slug === 'my-farm') {
         router.push({ pathname: '/land/manage' });
+      } else if (slug === 'settings') {
+        router.push({ pathname: '/settings' });
       } else if (slug === 'shop') {
         router.push({ pathname: '/shop' });
       } else if (slug === 'wallet') {

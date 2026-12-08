@@ -6,7 +6,7 @@ import {
 } from '@agrochord/design-tokens';
 import { Image } from 'expo-image';
 import type { Tabs } from 'expo-router';
-import { BarChart3, Home, PieChart, Settings } from 'lucide-react-native';
+import { BarChart3, Home, LayoutGrid, PieChart } from 'lucide-react-native';
 import type { ComponentProps } from 'react';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import {
@@ -19,7 +19,9 @@ import { useAppTheme, useThemedStyles } from '@/hooks/use-app-theme';
 
 type TabBarRenderer = NonNullable<ComponentProps<typeof Tabs>['tabBar']>;
 type AgrochordTabBarProps = Parameters<TabBarRenderer>[0] & {
+  onOpenPlay: () => void;
   onOpenHub: () => void;
+  isHubOpen: boolean;
 };
 
 const BAR_BODY_HEIGHT = 70;
@@ -141,8 +143,6 @@ function renderTabIcon(routeName: string, color: string) {
       return <BarChart3 color={color} size={iconSize} />;
     case 'portfolio':
       return <PieChart color={color} size={iconSize} />;
-    case 'settings':
-      return <Settings color={color} size={iconSize} />;
     default:
       return <Home color={color} size={iconSize} />;
   }
@@ -153,7 +153,9 @@ export function AgrochordTabBar({
   descriptors,
   emitter,
   navigateToTab,
+  onOpenPlay,
   onOpenHub,
+  isHubOpen,
 }: AgrochordTabBarProps) {
   const { width: windowWidth } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -168,7 +170,7 @@ export function AgrochordTabBar({
   );
 
   const leftRoutes = state.routes.slice(0, 2);
-  const rightRoutes = state.routes.slice(2, 4);
+  const rightRoutes = state.routes.slice(2, 3);
 
   const renderRouteButton = (
     route: AgrochordTabBarProps['state']['routes'][number],
@@ -237,10 +239,10 @@ export function AgrochordTabBar({
 
           <View style={tabStyles.centerSlot}>
             <Pressable
-              onPress={onOpenHub}
+              onPress={onOpenPlay}
               style={tabStyles.centerButton}
               accessibilityRole="button"
-              accessibilityLabel="Open Agrochord hub menu"
+              accessibilityLabel="Open Agrochord Play"
             >
               <Image
                 source={ASSET_IMAGES['hub-sprout']}
@@ -253,6 +255,27 @@ export function AgrochordTabBar({
           {rightRoutes.map((route, offset) =>
             renderRouteButton(route, offset + 2),
           )}
+
+          <Pressable
+            onPress={onOpenHub}
+            style={tabStyles.tabButton}
+            accessibilityRole="button"
+            accessibilityState={{ selected: isHubOpen }}
+            accessibilityLabel="Open Agrochord Hub"
+          >
+            <LayoutGrid
+              color={isHubOpen ? colors.primary : colors.textMuted}
+              size={21}
+            />
+            <Text
+              style={[
+                tabStyles.tabLabel,
+                isHubOpen ? tabStyles.tabLabelActive : null,
+              ]}
+            >
+              Hub
+            </Text>
+          </Pressable>
         </View>
       </SafeAreaView>
     </View>

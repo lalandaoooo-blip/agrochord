@@ -6,13 +6,18 @@ import {
   type Theme,
   ThemeProvider,
 } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { BrandedSplashOverlay } from '@/components/shared/branded-splash-overlay';
 import { useAppTheme } from '@/hooks/use-app-theme';
+
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 export default function RootLayout() {
   const { isDark, colors } = useAppTheme();
+  const [isSplashVisible, setIsSplashVisible] = useState(true);
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -93,6 +98,9 @@ export default function RootLayout() {
           </Stack>
         </ThemeProvider>
       </QueryClientProvider>
+      {isSplashVisible ? (
+        <BrandedSplashOverlay onFinish={() => setIsSplashVisible(false)} />
+      ) : null}
     </SafeAreaProvider>
   );
 }

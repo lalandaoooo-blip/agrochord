@@ -6,7 +6,8 @@ import {
   type ResolvedTheme,
   type ThemePreference,
 } from '@agrochord/design-tokens';
-import { useRouter } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import {
   CircleCheck,
   Headphones,
@@ -21,7 +22,8 @@ import {
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SettingsHeader } from '@/components/settings/settings-header';
 import { SettingsRow } from '@/components/settings/settings-row';
 import { useAppTheme, useThemedStyles } from '@/hooks/use-app-theme';
 import { useSettingsStore } from '@/stores/use-settings-store';
@@ -37,7 +39,7 @@ const THEME_OPTIONS: readonly ThemeOptionItem[] = [
   { value: 'dark', label: 'Dark' },
 ];
 
-function createSettingsTabStyles(
+function createSettingsScreenStyles(
   colors: AgrochordThemeColors,
   mode: ResolvedTheme,
 ) {
@@ -48,24 +50,9 @@ function createSettingsTabStyles(
       flex: 1,
       backgroundColor: colors.background,
     },
-    topSafeArea: {
-      backgroundColor: colors.background,
-    },
-    headerBar: {
-      paddingHorizontal: AGROCHORD_SPACING.md,
-      paddingTop: AGROCHORD_SPACING.xs,
-      paddingBottom: AGROCHORD_SPACING.sm,
-    },
-    headerTitle: {
-      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xxl,
-      lineHeight: 34,
-      fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
-      color: colors.textPrimary,
-    },
     scrollContent: {
       paddingHorizontal: AGROCHORD_SPACING.md,
       paddingTop: AGROCHORD_SPACING.xxs,
-      paddingBottom: 118,
       gap: AGROCHORD_SPACING.md,
     },
     sectionBlock: {
@@ -270,8 +257,9 @@ function createSettingsTabStyles(
 
 export default function SettingsScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { colors, isDark, preference, setPreference } = useAppTheme();
-  const styles = useThemedStyles(createSettingsTabStyles);
+  const styles = useThemedStyles(createSettingsScreenStyles);
 
   const joinBulkOrders = useSettingsStore((state) => state.joinBulkOrders);
 
@@ -294,22 +282,25 @@ export default function SettingsScreen() {
 
   return (
     <View style={styles.screenContainer}>
-      <SafeAreaView edges={['top']} style={styles.topSafeArea}>
-        <View style={styles.headerBar}>
-          <Text style={styles.headerTitle}>Settings</Text>
-        </View>
-      </SafeAreaView>
+      <Stack.Screen options={{ headerShown: false }} />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+
+      <SettingsHeader title="Settings" />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: insets.bottom + AGROCHORD_SPACING.xl },
+        ]}
       >
         {deleteNoticeVisible ? (
           <View style={styles.sessionBanner}>
             <View style={styles.sessionBannerContent}>
               <CircleCheck color={colors.success} size={18} strokeWidth={2.2} />
               <Text style={styles.sessionBannerText}>
-                Account deletion request recorded. Active balances and holdings are verified before closure.
+                Account deletion request recorded. Active balances and holdings
+                are verified before closure.
               </Text>
             </View>
             <Pressable
@@ -470,7 +461,8 @@ export default function SettingsScreen() {
               </Pressable>
             </View>
             <Text style={styles.modalBody}>
-              This permanently removes your Agrochord profile and preferences once all wallet balances and active farm holdings are settled.
+              This permanently removes your Agrochord profile and preferences
+              once all wallet balances and active farm holdings are settled.
             </Text>
             <View style={styles.modalActions}>
               <Pressable

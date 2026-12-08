@@ -9,6 +9,9 @@
     "dev:api": "pnpm --filter @agrochord/api dev",
     "dev:landing": "pnpm --filter @agrochord/landing dev",
     "dev:mobile": "pnpm --filter @agrochord/mobile start",
+    "mobile:build:preview": "pnpm --filter @agrochord/mobile build:preview",
+    "mobile:build:production": "pnpm --filter @agrochord/mobile build:production",
+    "mobile:update:preview": "pnpm --filter @agrochord/mobile update:preview",
     "db:generate": "pnpm --filter @agrochord/api prisma:generate",
     "db:migrate": "pnpm --filter @agrochord/api prisma:migrate",
     "db:studio": "pnpm --filter @agrochord/api prisma:studio"

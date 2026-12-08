@@ -8,7 +8,11 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "typecheck": "tsc --noEmit",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "build:preview": "eas build --platform android --profile preview",
+    "build:production": "eas build --platform android --profile production",
+    "update:preview": "eas update --branch preview",
+    "eas-build-post-install": "cd ../.. && pnpm turbo run build --filter=@agrochord/types --filter=@agrochord/design-tokens --filter=@agrochord/validators --filter=@agrochord/api-client"
   },
   "dependencies": {
     "@agrochord/api-client": "workspace:*",
@@ -22,7 +26,9 @@
     "expo-image": "~58.0.0",
     "expo-linking": "~58.0.17",
     "expo-router": "~58.0.33",
+    "expo-splash-screen": "~58.0.15",
     "expo-status-bar": "~58.0.0",
+    "expo-updates": "~58.0.23",
     "lucide-react-native": "^0.511.0",
     "react": "19.3.1",
     "react-native": "0.88.1",
@@ -37,4 +43,3 @@
     "typescript": "^5.8.0"
   }
 }
-
