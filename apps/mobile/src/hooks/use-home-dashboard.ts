@@ -4,12 +4,14 @@ import {
   MOCK_PORTFOLIO_SNAPSHOTS,
   MOCK_UNREAD_NOTIFICATIONS_COUNT,
 } from '@/data/mock-portfolio';
+import { useAuthSession } from '@/hooks/use-auth-session';
+import { useCurrentUser } from '@/hooks/use-current-user';
 import { useNotificationsStore } from '@/stores/use-notifications-store';
 import { usePortfolioPreferencesStore } from '@/stores/use-portfolio-preferences-store';
 
 const MOCK_HOME_DASHBOARD: HomeDashboardData = {
   unreadNotificationsCount: MOCK_UNREAD_NOTIFICATIONS_COUNT,
-  userDisplayName: 'Chidi',
+  userDisplayName: 'Investor',
   snapshotsByTimeframe: MOCK_PORTFOLIO_SNAPSHOTS,
   featuredSlides: [
     {
@@ -101,6 +103,8 @@ const MOCK_HOME_DASHBOARD: HomeDashboardData = {
 };
 
 export function useHomeDashboard() {
+  const { data: currentUser } = useCurrentUser();
+  const { data: sessionData } = useAuthSession();
   const isBalanceHidden = usePortfolioPreferencesStore(
     (state) => state.isBalanceHidden,
   );
@@ -120,12 +124,19 @@ export function useHomeDashboard() {
     () => notifications.filter((entry) => !entry.isRead).length,
     [notifications],
   );
+  const resolvedUserDisplayName =
+    currentUser?.firstName?.trim() ||
+    currentUser?.name?.trim().split(/\s+/)[0] ||
+    sessionData?.user?.name?.trim().split(/\s+/)[0] ||
+    'Investor';
+
   const dashboard = useMemo<HomeDashboardData>(
     () => ({
       ...MOCK_HOME_DASHBOARD,
+      userDisplayName: resolvedUserDisplayName,
       unreadNotificationsCount,
     }),
-    [unreadNotificationsCount],
+    [resolvedUserDisplayName, unreadNotificationsCount],
   );
 
   const activeSnapshot =

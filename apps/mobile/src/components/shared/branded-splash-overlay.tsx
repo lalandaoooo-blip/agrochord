@@ -7,6 +7,7 @@ import { Circle, Defs, Path, Pattern, Rect, Svg } from 'react-native-svg';
 import { AgrochordLogoSvg } from '@/components/shared/agrochord-logo-svg';
 
 interface BrandedSplashOverlayProps {
+  isAppReady?: boolean;
   onFinish: () => void;
 }
 
@@ -67,16 +68,41 @@ const splashStyles = StyleSheet.create({
   },
 });
 
-export function BrandedSplashOverlay({ onFinish }: BrandedSplashOverlayProps) {
+export function BrandedSplashOverlay({
+  isAppReady = true,
+  onFinish,
+}: BrandedSplashOverlayProps) {
   const insets = useSafeAreaInsets();
   const hasHiddenNativeSplash = useRef(false);
+  const hasStartedFadeOutRef = useRef(false);
+  const hasFinishedRef = useRef(false);
+  const fadeOutAnimationRef = useRef<Animated.CompositeAnimation | null>(null);
+  const fadeOutFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
   const onFinishRef = useRef(onFinish);
   onFinishRef.current = onFinish;
 
+  const [isMinimumDurationElapsed, setIsMinimumDurationElapsed] =
+    useState(false);
   const [isFadingOut, setIsFadingOut] = useState(false);
   const overlayOpacity = useRef(new Animated.Value(1)).current;
   const contentOpacity = useRef(new Animated.Value(0)).current;
   const contentScale = useRef(new Animated.Value(0.94)).current;
+
+  useEffect(() => {
+    if (!hasHiddenNativeSplash.current) {
+      hasHiddenNativeSplash.current = true;
+      void SplashScreen.hideAsync().catch(() => undefined);
+    }
+
+    return () => {
+      fadeOutAnimationRef.current?.stop();
+      if (fadeOutFallbackTimerRef.current !== null) {
+        clearTimeout(fadeOutFallbackTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -101,19 +127,9 @@ export function BrandedSplashOverlay({ onFinish }: BrandedSplashOverlayProps) {
       }
 
       holdTimeout = setTimeout(() => {
-        if (!isMounted) {
-          return;
+        if (isMounted) {
+          setIsMinimumDurationElapsed(true);
         }
-        setIsFadingOut(true);
-        Animated.timing(overlayOpacity, {
-          toValue: 0,
-          duration: 360,
-          useNativeDriver: true,
-        }).start(({ finished }) => {
-          if (finished && isMounted) {
-            onFinishRef.current();
-          }
-        });
       }, 950);
     });
 
@@ -124,7 +140,55 @@ export function BrandedSplashOverlay({ onFinish }: BrandedSplashOverlayProps) {
         clearTimeout(holdTimeout);
       }
     };
-  }, [contentOpacity, contentScale, overlayOpacity]);
+  }, [contentOpacity, contentScale]);
+
+  useEffect(() => {
+    const failsafeTimer = setTimeout(() => {
+      setIsMinimumDurationElapsed(true);
+    }, 1500);
+
+    return () => {
+      clearTimeout(failsafeTimer);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (
+      !isMinimumDurationElapsed ||
+      !isAppReady ||
+      hasStartedFadeOutRef.current
+    ) {
+      return;
+    }
+
+    hasStartedFadeOutRef.current = true;
+    setIsFadingOut(true);
+
+    const completeSplash = () => {
+      if (hasFinishedRef.current) {
+        return;
+      }
+      hasFinishedRef.current = true;
+      if (fadeOutFallbackTimerRef.current !== null) {
+        clearTimeout(fadeOutFallbackTimerRef.current);
+        fadeOutFallbackTimerRef.current = null;
+      }
+      onFinishRef.current();
+    };
+
+    const fadeOutAnimation = Animated.timing(overlayOpacity, {
+      toValue: 0,
+      duration: 360,
+      useNativeDriver: true,
+    });
+    fadeOutAnimationRef.current = fadeOutAnimation;
+
+    fadeOutFallbackTimerRef.current = setTimeout(completeSplash, 500);
+
+    fadeOutAnimation.start(() => {
+      completeSplash();
+    });
+  }, [isAppReady, isMinimumDurationElapsed, overlayOpacity]);
 
   function handleContainerLayout() {
     if (hasHiddenNativeSplash.current) {

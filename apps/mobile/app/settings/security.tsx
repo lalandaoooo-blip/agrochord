@@ -5,6 +5,8 @@ import {
   type AgrochordThemeColors,
   type ResolvedTheme,
 } from '@agrochord/design-tokens';
+import { changePasswordInputSchema } from '@agrochord/validators';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CircleCheck,
   Eye,
@@ -19,6 +21,7 @@ import {
 } from 'lucide-react-native';
 import { useState } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -33,9 +36,61 @@ import { SettingsHeader } from '@/components/settings/settings-header';
 import { SettingsHeroBadge } from '@/components/settings/settings-hero-badge';
 import { SettingsRow } from '@/components/settings/settings-row';
 import { useAppTheme, useThemedStyles } from '@/hooks/use-app-theme';
+import { useAuthSession } from '@/hooks/use-auth-session';
+import { authClient, extractAuthErrorMessage } from '@/services/auth-client';
 import { useSettingsStore } from '@/stores/use-settings-store';
 
 type SecurityModalKind = 'password' | 'pin' | 'devices' | null;
+
+const AUTH_SESSIONS_QUERY_KEY = ['auth-sessions'] as const;
+
+interface BetterAuthSessionEntry {
+  id: string;
+  token: string;
+  userId: string;
+  expiresAt: Date | string;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+  ipAddress?: string | null;
+  userAgent?: string | null;
+}
+
+function formatDeviceLabel(userAgent: string | null | undefined): string {
+  if (!userAgent || userAgent.trim().length === 0) {
+    return 'Agrochord Mobile';
+  }
+
+  const normalized = userAgent.toLowerCase();
+  if (normalized.includes('iphone') || normalized.includes('ios')) {
+    return 'Agrochord iOS';
+  }
+  if (normalized.includes('android')) {
+    return 'Agrochord Android';
+  }
+  if (normalized.includes('expo')) {
+    return 'Agrochord Mobile (Expo)';
+  }
+  if (
+    normalized.includes('mozilla') ||
+    normalized.includes('chrome') ||
+    normalized.includes('safari')
+  ) {
+    return 'Web Browser';
+  }
+  return userAgent.trim().slice(0, 36);
+}
+
+function formatSessionTimestamp(rawDate: Date | string): string {
+  const parsed = rawDate instanceof Date ? rawDate : new Date(rawDate);
+  if (Number.isNaN(parsed.getTime())) {
+    return 'Recently active';
+  }
+  return parsed.toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
 
 function createSecurityStyles(
   colors: AgrochordThemeColors,
@@ -92,6 +147,7 @@ function createSecurityStyles(
       padding: AGROCHORD_SPACING.lg,
       paddingBottom: AGROCHORD_SPACING.xxl,
       gap: AGROCHORD_SPACING.md,
+      maxHeight: '85%' as const,
     },
     modalHeader: {
       flexDirection: 'row' as const,
@@ -143,11 +199,46 @@ function createSecurityStyles(
       alignItems: 'center' as const,
       justifyContent: 'center' as const,
     },
+    primaryButtonDisabled: {
+      opacity: 0.65,
+    },
     primaryButtonText: {
       fontSize: AGROCHORD_TYPOGRAPHY.sizes.md + 1,
       lineHeight: 22,
       fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
       color: colors.textOnPrimary,
+    },
+    secondaryDangerButton: {
+      height: 46,
+      borderRadius: AGROCHORD_RADII.pill,
+      borderWidth: 1,
+      borderColor: colors.error,
+      backgroundColor: colors.errorSoft,
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
+    },
+    secondaryDangerText: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.sm + 1,
+      lineHeight: 20,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.semibold,
+      color: colors.error,
+    },
+    devicesScroll: {
+      maxHeight: 280,
+    },
+    devicesList: {
+      gap: AGROCHORD_SPACING.xs + 2,
+    },
+    devicesLoadingBox: {
+      paddingVertical: AGROCHORD_SPACING.lg,
+      alignItems: 'center' as const,
+      gap: AGROCHORD_SPACING.xs,
+    },
+    devicesEmptyText: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.sm,
+      color: colors.textSecondary,
+      textAlign: 'center' as const,
+      paddingVertical: AGROCHORD_SPACING.md,
     },
     deviceRow: {
       flexDirection: 'row' as const,
@@ -199,6 +290,8 @@ function createSecurityStyles(
 }
 
 export default function SecurityAndPinScreen() {
+  const queryClient = useQueryClient();
+  const { data: sessionData } = useAuthSession();
   const { colors, isDark } = useAppTheme();
   const styles = useThemedStyles(createSecurityStyles);
 
@@ -208,8 +301,6 @@ export default function SecurityAndPinScreen() {
   const toggleBiometricsEnabled = useSettingsStore(
     (state) => state.toggleBiometricsEnabled,
   );
-  const activeDevices = useSettingsStore((state) => state.activeDevices);
-  const revokeDevice = useSettingsStore((state) => state.revokeDevice);
   const recordSecurityUpdate = useSettingsStore(
     (state) => state.recordSecurityUpdate,
   );
@@ -221,20 +312,51 @@ export default function SecurityAndPinScreen() {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPasswords, setShowPasswords] = useState(false);
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
 
   const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
 
   const [formError, setFormError] = useState('');
+  const [devicesError, setDevicesError] = useState('');
+  const [revokingToken, setRevokingToken] = useState<string | null>(null);
+  const [isRevokingOthers, setIsRevokingOthers] = useState(false);
+
+  const sessionsQuery = useQuery<BetterAuthSessionEntry[]>({
+    queryKey: AUTH_SESSIONS_QUERY_KEY,
+    enabled: Boolean(sessionData?.user),
+    staleTime: 30_000,
+    queryFn: async () => {
+      const response = await authClient.listSessions();
+      if (response.error) {
+        throw new Error(
+          extractAuthErrorMessage(
+            response.error,
+            'Could not load active login devices.',
+          ),
+        );
+      }
+      return (response.data ?? []) as BetterAuthSessionEntry[];
+    },
+  });
+
+  const activeSessions = sessionsQuery.data ?? [];
+  const otherSessionsCount = activeSessions.filter(
+    (entry) =>
+      entry.id !== sessionData?.session?.id &&
+      entry.token !== sessionData?.session?.token,
+  ).length;
 
   const closeModal = () => {
     setActiveModal(null);
     setFormError('');
+    setDevicesError('');
   };
 
   const openModal = (kind: Exclude<SecurityModalKind, null>) => {
     setFormError('');
+    setDevicesError('');
     setCurrentPassword('');
     setNewPassword('');
     setConfirmPassword('');
@@ -242,25 +364,65 @@ export default function SecurityAndPinScreen() {
     setNewPin('');
     setConfirmPin('');
     setActiveModal(kind);
+    if (kind === 'devices') {
+      void sessionsQuery.refetch();
+    }
   };
 
-  const handleSavePassword = () => {
-    if (!currentPassword.trim()) {
-      setFormError('Enter your current password.');
+  const handleSavePassword = async () => {
+    if (isUpdatingPassword) {
       return;
     }
-    if (newPassword.length < 8) {
-      setFormError('New password must be at least 8 characters.');
+
+    const parsed = changePasswordInputSchema.safeParse({
+      currentPassword,
+      newPassword,
+      revokeOtherSessions: true,
+    });
+
+    if (!parsed.success) {
+      setFormError(
+        parsed.error.issues[0]?.message ?? 'Check your password entries.',
+      );
       return;
     }
+
     if (newPassword !== confirmPassword) {
       setFormError('New passwords do not match.');
       return;
     }
-    const confirmation = 'Login password updated successfully.';
-    recordSecurityUpdate('Password updated');
-    setFeedbackMessage(confirmation);
-    closeModal();
+
+    setFormError('');
+    setIsUpdatingPassword(true);
+
+    try {
+      const response = await authClient.changePassword({
+        currentPassword: parsed.data.currentPassword,
+        newPassword: parsed.data.newPassword,
+        revokeOtherSessions: parsed.data.revokeOtherSessions,
+      });
+
+      if (response.error) {
+        setFormError(
+          extractAuthErrorMessage(
+            response.error,
+            'Could not update your password.',
+          ),
+        );
+        return;
+      }
+
+      recordSecurityUpdate('Password updated');
+      setFeedbackMessage('Login password updated successfully.');
+      void queryClient.invalidateQueries({ queryKey: AUTH_SESSIONS_QUERY_KEY });
+      closeModal();
+    } catch {
+      setFormError(
+        'Could not reach Agrochord servers. Check your connection and try again.',
+      );
+    } finally {
+      setIsUpdatingPassword(false);
+    }
   };
 
   const handleSavePin = () => {
@@ -280,6 +442,65 @@ export default function SecurityAndPinScreen() {
     recordSecurityUpdate('Transaction PIN updated');
     setFeedbackMessage(confirmation);
     closeModal();
+  };
+
+  const handleRevokeSession = async (sessionToken: string) => {
+    if (revokingToken || isRevokingOthers) {
+      return;
+    }
+
+    setDevicesError('');
+    setRevokingToken(sessionToken);
+
+    try {
+      const response = await authClient.revokeSession({ token: sessionToken });
+      if (response.error) {
+        setDevicesError(
+          extractAuthErrorMessage(
+            response.error,
+            'Could not remove that device session.',
+          ),
+        );
+        return;
+      }
+      await queryClient.invalidateQueries({
+        queryKey: AUTH_SESSIONS_QUERY_KEY,
+      });
+    } catch {
+      setDevicesError('Could not remove that device. Try again.');
+    } finally {
+      setRevokingToken(null);
+    }
+  };
+
+  const handleRevokeOtherSessions = async () => {
+    if (isRevokingOthers || revokingToken) {
+      return;
+    }
+
+    setDevicesError('');
+    setIsRevokingOthers(true);
+
+    try {
+      const response = await authClient.revokeOtherSessions();
+      if (response.error) {
+        setDevicesError(
+          extractAuthErrorMessage(
+            response.error,
+            'Could not sign out other devices.',
+          ),
+        );
+        return;
+      }
+      await queryClient.invalidateQueries({
+        queryKey: AUTH_SESSIONS_QUERY_KEY,
+      });
+      setFeedbackMessage('Signed out of all other devices.');
+    } catch {
+      setDevicesError('Could not sign out other devices. Try again.');
+    } finally {
+      setIsRevokingOthers(false);
+    }
   };
 
   return (
@@ -375,7 +596,9 @@ export default function SecurityAndPinScreen() {
             title="Login and Security"
             subtitle="Manage login devices"
             badge={{
-              label: `${activeDevices.length} active`,
+              label: sessionsQuery.data
+                ? `${activeSessions.length} active`
+                : 'Manage',
               tone: 'neutral',
             }}
             onPress={() => openModal('devices')}
@@ -445,7 +668,7 @@ export default function SecurityAndPinScreen() {
                       value={newPassword}
                       onChangeText={setNewPassword}
                       secureTextEntry={!showPasswords}
-                      placeholder="Minimum 8 characters"
+                      placeholder="8+ chars, letter and number"
                       placeholderTextColor={colors.textMuted}
                       style={styles.textInput}
                     />
@@ -471,10 +694,27 @@ export default function SecurityAndPinScreen() {
                 ) : null}
 
                 <Pressable
-                  onPress={handleSavePassword}
-                  style={styles.primaryButton}
+                  onPress={() => void handleSavePassword()}
+                  disabled={isUpdatingPassword}
+                  accessibilityState={{
+                    busy: isUpdatingPassword,
+                    disabled: isUpdatingPassword,
+                  }}
+                  style={[
+                    styles.primaryButton,
+                    isUpdatingPassword ? styles.primaryButtonDisabled : null,
+                  ]}
                 >
-                  <Text style={styles.primaryButtonText}>Update Password</Text>
+                  {isUpdatingPassword ? (
+                    <ActivityIndicator
+                      color={colors.textOnPrimary}
+                      size="small"
+                    />
+                  ) : (
+                    <Text style={styles.primaryButtonText}>
+                      Update Password
+                    </Text>
+                  )}
                 </Pressable>
               </>
             ) : null}
@@ -547,33 +787,104 @@ export default function SecurityAndPinScreen() {
 
             {activeModal === 'devices' ? (
               <>
-                {activeDevices.map((device) => (
-                  <View key={device.id} style={styles.deviceRow}>
-                    <View style={styles.deviceLeft}>
-                      <Smartphone color={colors.textPrimary} size={20} />
-                      <View style={styles.deviceTextGroup}>
-                        <Text style={styles.deviceName}>{device.deviceName}</Text>
-                        <Text style={styles.deviceMeta}>
-                          {device.locationLabel} · {device.lastActiveLabel}
-                        </Text>
-                      </View>
-                    </View>
-                    {device.isCurrentDevice ? (
-                      <View style={styles.currentBadge}>
-                        <Text style={styles.currentBadgeText}>This device</Text>
-                      </View>
-                    ) : (
-                      <Pressable
-                        onPress={() => revokeDevice(device.id)}
-                        hitSlop={8}
-                        accessibilityLabel={`Remove ${device.deviceName}`}
-                        style={styles.revokeButton}
-                      >
-                        <Trash2 color={colors.error} size={18} />
-                      </Pressable>
-                    )}
+                {sessionsQuery.isPending && activeSessions.length === 0 ? (
+                  <View style={styles.devicesLoadingBox}>
+                    <ActivityIndicator color={colors.primary} size="small" />
+                    <Text style={styles.deviceMeta}>Loading sessions...</Text>
                   </View>
-                ))}
+                ) : sessionsQuery.isError && activeSessions.length === 0 ? (
+                  <Text style={styles.errorText}>
+                    {sessionsQuery.error instanceof Error
+                      ? sessionsQuery.error.message
+                      : 'Could not load active login devices.'}
+                  </Text>
+                ) : activeSessions.length === 0 ? (
+                  <Text style={styles.devicesEmptyText}>
+                    No active sessions found.
+                  </Text>
+                ) : (
+                  <ScrollView
+                    showsVerticalScrollIndicator={false}
+                    style={styles.devicesScroll}
+                    contentContainerStyle={styles.devicesList}
+                  >
+                    {activeSessions.map((sessionEntry) => {
+                      const isCurrentDevice =
+                        sessionEntry.id === sessionData?.session?.id ||
+                        sessionEntry.token === sessionData?.session?.token;
+                      const isRevokingThis =
+                        revokingToken === sessionEntry.token;
+                      const metaParts = [
+                        sessionEntry.ipAddress?.trim() || 'Active session',
+                        formatSessionTimestamp(
+                          sessionEntry.updatedAt || sessionEntry.createdAt,
+                        ),
+                      ];
+
+                      return (
+                        <View key={sessionEntry.id} style={styles.deviceRow}>
+                          <View style={styles.deviceLeft}>
+                            <Smartphone color={colors.textPrimary} size={20} />
+                            <View style={styles.deviceTextGroup}>
+                              <Text style={styles.deviceName}>
+                                {formatDeviceLabel(sessionEntry.userAgent)}
+                              </Text>
+                              <Text style={styles.deviceMeta}>
+                                {metaParts.join(' · ')}
+                              </Text>
+                            </View>
+                          </View>
+                          {isCurrentDevice ? (
+                            <View style={styles.currentBadge}>
+                              <Text style={styles.currentBadgeText}>
+                                This device
+                              </Text>
+                            </View>
+                          ) : (
+                            <Pressable
+                              onPress={() =>
+                                void handleRevokeSession(sessionEntry.token)
+                              }
+                              disabled={isRevokingThis || isRevokingOthers}
+                              hitSlop={8}
+                              accessibilityLabel="Sign out device"
+                              style={styles.revokeButton}
+                            >
+                              {isRevokingThis ? (
+                                <ActivityIndicator
+                                  color={colors.error}
+                                  size="small"
+                                />
+                              ) : (
+                                <Trash2 color={colors.error} size={18} />
+                              )}
+                            </Pressable>
+                          )}
+                        </View>
+                      );
+                    })}
+                  </ScrollView>
+                )}
+
+                {devicesError ? (
+                  <Text style={styles.errorText}>{devicesError}</Text>
+                ) : null}
+
+                {otherSessionsCount > 0 ? (
+                  <Pressable
+                    onPress={() => void handleRevokeOtherSessions()}
+                    disabled={isRevokingOthers || Boolean(revokingToken)}
+                    style={styles.secondaryDangerButton}
+                  >
+                    {isRevokingOthers ? (
+                      <ActivityIndicator color={colors.error} size="small" />
+                    ) : (
+                      <Text style={styles.secondaryDangerText}>
+                        Sign out all other devices
+                      </Text>
+                    )}
+                  </Pressable>
+                ) : null}
 
                 <Pressable onPress={closeModal} style={styles.primaryButton}>
                   <Text style={styles.primaryButtonText}>Done</Text>

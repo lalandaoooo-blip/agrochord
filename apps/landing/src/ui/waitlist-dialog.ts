@@ -331,7 +331,7 @@ export class WaitlistDialogController {
   private readonly form: HTMLFormElement;
   private readonly confirmationView: HTMLElement;
   private readonly confirmMessageElement: HTMLElement;
-  private readonly onJoinSuccess: () => void;
+  private readonly onJoinSuccess?: () => void;
   private readonly resetValidation: () => void;
 
   public constructor(
@@ -344,15 +344,15 @@ export class WaitlistDialogController {
       confirmationView: HTMLElement;
       confirmMessageElement: HTMLElement;
     },
-    callbacks: {
-      onJoinSuccess: () => void;
+    callbacks?: {
+      onJoinSuccess?: () => void;
     },
   ) {
     this.dialog = elements.dialog;
     this.form = elements.form;
     this.confirmationView = elements.confirmationView;
     this.confirmMessageElement = elements.confirmMessageElement;
-    this.onJoinSuccess = callbacks.onJoinSuccess;
+    this.onJoinSuccess = callbacks?.onJoinSuccess;
 
     this.resetValidation = setupValidationSync(this.form);
 
@@ -430,6 +430,6 @@ export class WaitlistDialogController {
     this.confirmationView.hidden = false;
     this.form.reset();
     this.resetValidation();
-    this.onJoinSuccess();
+    this.onJoinSuccess?.();
   }
 }

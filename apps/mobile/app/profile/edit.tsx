@@ -1,3 +1,4 @@
+import { ApiClientError } from '@agrochord/api-client';
 import {
   AGROCHORD_PALETTE,
   AGROCHORD_RADII,
@@ -5,11 +6,14 @@ import {
   AGROCHORD_TYPOGRAPHY,
   type AgrochordThemeColors,
 } from '@agrochord/design-tokens';
+import { updateProfileInputSchema } from '@agrochord/validators';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Camera, ChevronLeft } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -20,6 +24,15 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppTheme, useThemedStyles } from '@/hooks/use-app-theme';
+import {
+  persistAuthSession,
+  useAuthSession,
+} from '@/hooks/use-auth-session';
+import {
+  CURRENT_USER_QUERY_KEY,
+  useCurrentUser,
+} from '@/hooks/use-current-user';
+import { agrochordApiClient } from '@/services/api-client';
 import { useSettingsStore } from '@/stores/use-settings-store';
 
 const AVATAR_TINTS: readonly string[] = [
@@ -142,6 +155,16 @@ function createEditProfileStyles(colors: AgrochordThemeColors) {
       fontWeight: AGROCHORD_TYPOGRAPHY.weights.medium,
       color: colors.textPrimary,
     },
+    readOnlyInput: {
+      backgroundColor: colors.surfaceSecondary,
+      color: colors.textSecondary,
+    },
+    helperText: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs,
+      lineHeight: 16,
+      color: colors.textSecondary,
+      paddingHorizontal: AGROCHORD_SPACING.xxs,
+    },
     errorText: {
       fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs + 1,
       lineHeight: 18,
@@ -156,6 +179,9 @@ function createEditProfileStyles(colors: AgrochordThemeColors) {
       justifyContent: 'center' as const,
       marginTop: AGROCHORD_SPACING.sm,
     },
+    saveButtonDisabled: {
+      opacity: 0.65,
+    },
     saveButtonText: {
       fontSize: AGROCHORD_TYPOGRAPHY.sizes.md + 1,
       lineHeight: 22,
@@ -167,6 +193,9 @@ function createEditProfileStyles(colors: AgrochordThemeColors) {
 
 export default function EditProfileScreen() {
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const { data: currentUser } = useCurrentUser();
+  const { data: sessionData } = useAuthSession();
   const { colors, isDark } = useAppTheme();
   const styles = useThemedStyles(createEditProfileStyles);
 
@@ -175,11 +204,45 @@ export default function EditProfileScreen() {
     (state) => state.updateUserProfile,
   );
 
-  const [fullName, setFullName] = useState(userProfile.fullName);
-  const [phoneNumber, setPhoneNumber] = useState(userProfile.phoneNumber);
-  const [email, setEmail] = useState(userProfile.email);
+  const hasHydratedFormRef = useRef(false);
+
+  const [fullName, setFullName] = useState(
+    () =>
+      currentUser?.name?.trim() ||
+      sessionData?.user?.name?.trim() ||
+      userProfile.fullName,
+  );
+  const [phoneNumber, setPhoneNumber] = useState(
+    () => currentUser?.phoneNumber ?? '',
+  );
+  const [email, setEmail] = useState(
+    () =>
+      currentUser?.email?.trim() ||
+      sessionData?.user?.email?.trim() ||
+      userProfile.email,
+  );
   const [avatarTint, setAvatarTint] = useState(userProfile.avatarTint);
   const [validationError, setValidationError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    if (hasHydratedFormRef.current) {
+      return;
+    }
+
+    if (currentUser) {
+      hasHydratedFormRef.current = true;
+      setFullName(currentUser.name);
+      setPhoneNumber(currentUser.phoneNumber ?? '');
+      setEmail(currentUser.email);
+      return;
+    }
+
+    if (sessionData?.user) {
+      setFullName(sessionData.user.name);
+      setEmail(sessionData.user.email);
+    }
+  }, [currentUser, sessionData]);
 
   const handleCycleAvatarTint = () => {
     const currentIndex = AVATAR_TINTS.indexOf(avatarTint);
@@ -188,23 +251,60 @@ export default function EditProfileScreen() {
     setAvatarTint(AVATAR_TINTS[nextIndex] ?? AVATAR_TINTS[0]!);
   };
 
-  const handleSave = () => {
-    if (!fullName.trim() || !phoneNumber.trim() || !email.trim()) {
-      setValidationError('Please fill in your full name, phone, and email.');
+  const handleSave = async () => {
+    if (isSaving) {
       return;
     }
-    if (!email.includes('@')) {
-      setValidationError('Please enter a valid email address.');
-      return;
-    }
-    setValidationError('');
-    updateUserProfile({
-      fullName: fullName.trim(),
-      phoneNumber: phoneNumber.trim(),
-      email: email.trim(),
-      avatarTint,
+
+    const parsed = updateProfileInputSchema.safeParse({
+      fullName,
+      phoneNumber,
     });
-    router.back();
+
+    if (!parsed.success) {
+      setValidationError(
+        parsed.error.issues[0]?.message ?? 'Please check your profile details.',
+      );
+      return;
+    }
+
+    setValidationError('');
+    setIsSaving(true);
+
+    try {
+      const updatedProfile = await agrochordApiClient.updateCurrentUser({
+        fullName: parsed.data.fullName,
+        phoneNumber: parsed.data.phoneNumber ?? null,
+      });
+
+      queryClient.setQueryData(CURRENT_USER_QUERY_KEY, updatedProfile);
+      updateUserProfile({
+        fullName: updatedProfile.name,
+        phoneNumber: updatedProfile.phoneNumber ?? '',
+        email: updatedProfile.email,
+        avatarTint,
+      });
+
+      if (sessionData) {
+        await persistAuthSession(queryClient, {
+          user: {
+            ...sessionData.user,
+            name: updatedProfile.name,
+          },
+          session: sessionData.session,
+        });
+      }
+
+      router.back();
+    } catch (error: unknown) {
+      if (error instanceof ApiClientError) {
+        setValidationError(error.message);
+      } else {
+        setValidationError('Could not save your changes. Please try again.');
+      }
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -279,7 +379,7 @@ export default function EditProfileScreen() {
               value={phoneNumber}
               onChangeText={setPhoneNumber}
               keyboardType="phone-pad"
-              placeholder="+234 800 000 0000"
+              placeholder="e.g. +2348034567890"
               placeholderTextColor={colors.textMuted}
               style={styles.textInput}
             />
@@ -289,13 +389,14 @@ export default function EditProfileScreen() {
             <Text style={styles.fieldLabel}>Email Address</Text>
             <TextInput
               value={email}
-              onChangeText={setEmail}
+              editable={false}
               keyboardType="email-address"
               autoCapitalize="none"
               placeholder="name@example.com"
               placeholderTextColor={colors.textMuted}
-              style={styles.textInput}
+              style={[styles.textInput, styles.readOnlyInput]}
             />
+            <Text style={styles.helperText}>Verified account email</Text>
           </View>
 
           {validationError ? (
@@ -303,15 +404,22 @@ export default function EditProfileScreen() {
           ) : null}
 
           <Pressable
-            onPress={handleSave}
+            onPress={() => void handleSave()}
+            disabled={isSaving}
             accessibilityRole="button"
             accessibilityLabel="Save Changes"
+            accessibilityState={{ busy: isSaving, disabled: isSaving }}
             style={({ pressed }) => [
               styles.saveButton,
-              pressed ? { opacity: 0.88 } : null,
+              isSaving ? styles.saveButtonDisabled : null,
+              pressed && !isSaving ? { opacity: 0.88 } : null,
             ]}
           >
-            <Text style={styles.saveButtonText}>Save Changes</Text>
+            {isSaving ? (
+              <ActivityIndicator color={colors.textOnPrimary} size="small" />
+            ) : (
+              <Text style={styles.saveButtonText}>Save Changes</Text>
+            )}
           </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>

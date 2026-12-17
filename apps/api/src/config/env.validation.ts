@@ -1,5 +1,13 @@
 import { z } from 'zod';
 
+function isValidPostgresUrl(connectionUrl: string): boolean {
+  return (
+    connectionUrl.startsWith('postgresql://') ||
+    connectionUrl.startsWith('postgres://') ||
+    connectionUrl.startsWith('prisma+postgres://')
+  );
+}
+
 const envSchema = z.object({
   NODE_ENV: z
     .enum(['development', 'test', 'production'])
@@ -9,19 +17,36 @@ const envSchema = z.object({
     .string()
     .min(1, 'DATABASE_URL is required')
     .refine(
-      (value) =>
-        value.startsWith('postgresql://') || value.startsWith('postgres://'),
-      'DATABASE_URL must be a valid PostgreSQL connection string',
+      isValidPostgresUrl,
+      'DATABASE_URL must start with postgresql://, postgres://, or prisma+postgres://',
     ),
+  DIRECT_URL: z
+    .string()
+    .optional()
+    .refine(
+      (value) => !value || isValidPostgresUrl(value),
+      'DIRECT_URL must start with postgresql://, postgres://, or prisma+postgres://',
+    ),
+  BETTER_AUTH_SECRET: z
+    .string()
+    .min(32, 'BETTER_AUTH_SECRET must be at least 32 characters'),
+  BETTER_AUTH_URL: z
+    .string()
+    .url('BETTER_AUTH_URL must be a valid URL')
+    .default('http://localhost:4000'),
+  RESEND_API_KEY: z.string().optional().default(''),
+  EMAIL_FROM: z
+    .string()
+    .min(1)
+    .default('Agrochord <no-reply@agrochord.com>'),
   CORS_ORIGINS: z
     .string()
-    .default('http://localhost:8081,http://localhost:3000'),
-  JWT_ACCESS_SECRET: z
+    .default('http://localhost:8081,http://localhost:3000,http://localhost:5173'),
+  TRUSTED_ORIGINS: z
     .string()
-    .min(16, 'JWT_ACCESS_SECRET must be at least 16 characters'),
-  JWT_REFRESH_SECRET: z
-    .string()
-    .min(16, 'JWT_REFRESH_SECRET must be at least 16 characters'),
+    .default(
+      'agrochord://,exp://,http://localhost:8081,http://localhost:3000,http://localhost:5173',
+    ),
   THROTTLE_TTL_MS: z.coerce.number().int().positive().default(60000),
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(100),
 });
@@ -40,4 +65,3 @@ export function validateEnv(rawConfig: Record<string, unknown>): ValidatedEnv {
 
   return result.data;
 }
-

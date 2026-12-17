@@ -3,14 +3,26 @@ import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import express, { type Express } from 'express';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
+import { BetterAuthService } from './auth/better-auth.service';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
 import type { ValidatedEnv } from './config/env.validation';
 
+function bigIntJsonReplacer(_key: string, value: unknown): unknown {
+  if (typeof value === 'bigint') {
+    const asNumber = Number(value);
+    return Number.isSafeInteger(asNumber) ? asNumber : value.toString();
+  }
+  return value;
+}
+
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule);
-  const configService = app.get<ConfigService<ValidatedEnv, true>>(ConfigService);
+  const app = await NestFactory.create(AppModule, { bodyParser: false });
+  const configService =
+    app.get<ConfigService<ValidatedEnv, true>>(ConfigService);
+  const betterAuthService = app.get(BetterAuthService);
 
   const corsOriginsRaw = configService.get('CORS_ORIGINS', { infer: true });
   const allowedOrigins = corsOriginsRaw
@@ -18,11 +30,35 @@ async function bootstrap(): Promise<void> {
     .map((origin) => origin.trim())
     .filter((origin) => origin.length > 0);
 
+  const expressApp = app.getHttpAdapter().getInstance() as Express;
+  expressApp.set('trust proxy', 1);
+  expressApp.set('json replacer', bigIntJsonReplacer);
+
   app.use(helmet());
   app.enableCors({
     origin: allowedOrigins,
     credentials: true,
   });
+
+  // Mount Better Auth before Express body parsers so it reads raw request streams directly
+  expressApp.use(
+    '/api/auth/*splat',
+    (
+      request: express.Request,
+      _response: express.Response,
+      next: express.NextFunction,
+    ) => {
+      if (typeof request.ip === 'string' && request.ip.length > 0) {
+        request.headers['x-client-ip'] = request.ip;
+      }
+      next();
+    },
+  );
+  expressApp.all('/api/auth/*splat', betterAuthService.getNodeHandler());
+
+  expressApp.use(express.json({ limit: '1mb' }));
+  expressApp.use(express.urlencoded({ extended: true, limit: '1mb' }));
+
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(
     new ValidationPipe({
@@ -44,8 +80,7 @@ async function bootstrap(): Promise<void> {
   SwaggerModule.setup('docs', app, swaggerDocument);
 
   const port = configService.get('PORT', { infer: true });
-  await app.listen(port);
+  await app.listen(port, '0.0.0.0');
 }
 
 void bootstrap();
-

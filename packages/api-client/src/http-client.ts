@@ -1,12 +1,20 @@
 import type {
   ApiErrorResponse,
   ApiSuccessResponse,
+  CurrentUserProfile,
+  DeleteCurrentUserAccountPayload,
+  DeleteCurrentUserAccountResult,
   HealthCheckResponse,
+  UpdateCurrentUserProfilePayload,
 } from '@agrochord/types';
 
 export interface ApiClientConfig {
   baseUrl: string;
   getAccessToken?: () => Promise<string | null> | string | null;
+  getHeaders?: () =>
+    | Promise<Record<string, string | undefined>>
+    | Record<string, string | undefined>;
+  onUnauthorized?: () => void | Promise<void>;
 }
 
 export interface RequestOptions {
@@ -46,10 +54,16 @@ function isErrorPayload(payload: unknown): payload is ApiErrorResponse {
 export class AgrochordApiClient {
   private readonly baseUrl: string;
   private readonly getAccessToken?: () => Promise<string | null> | string | null;
+  private readonly getHeaders?: () =>
+    | Promise<Record<string, string | undefined>>
+    | Record<string, string | undefined>;
+  private readonly onUnauthorized?: () => void | Promise<void>;
 
   public constructor(config: ApiClientConfig) {
     this.baseUrl = config.baseUrl.replace(/\/+$/, '');
     this.getAccessToken = config.getAccessToken;
+    this.getHeaders = config.getHeaders;
+    this.onUnauthorized = config.onUnauthorized;
   }
 
   public async request<TResponse>(
@@ -60,8 +74,20 @@ export class AgrochordApiClient {
     const url = `${this.baseUrl}${normalizedPath}`;
     const headers: Record<string, string> = {
       Accept: 'application/json',
-      ...options.headers,
     };
+
+    if (this.getHeaders) {
+      const dynamicHeaders = await this.getHeaders();
+      for (const [headerName, headerValue] of Object.entries(dynamicHeaders)) {
+        if (typeof headerValue === 'string' && headerValue.length > 0) {
+          headers[headerName] = headerValue;
+        }
+      }
+    }
+
+    if (options.headers) {
+      Object.assign(headers, options.headers);
+    }
 
     if (options.body !== undefined) {
       headers['Content-Type'] = 'application/json';
@@ -97,6 +123,10 @@ export class AgrochordApiClient {
     }
 
     if (!response.ok) {
+      if (response.status === 401 && this.onUnauthorized) {
+        void Promise.resolve(this.onUnauthorized()).catch(() => undefined);
+      }
+
       if (isErrorPayload(parsedPayload)) {
         throw new ApiClientError({
           statusCode: parsedPayload.statusCode,
@@ -116,16 +146,60 @@ export class AgrochordApiClient {
     return parsedPayload as TResponse;
   }
 
-  public async getHealthStatus(signal?: AbortSignal): Promise<HealthCheckResponse> {
+  public async getHealthStatus(
+    signal?: AbortSignal,
+  ): Promise<HealthCheckResponse> {
     const envelope = await this.request<ApiSuccessResponse<HealthCheckResponse>>(
       '/api/v1/health',
       { signal },
     );
     return envelope.data;
   }
+
+  public async getCurrentUser(
+    signal?: AbortSignal,
+  ): Promise<CurrentUserProfile> {
+    const envelope = await this.request<ApiSuccessResponse<CurrentUserProfile>>(
+      '/api/v1/users/me',
+      { signal },
+    );
+    return envelope.data;
+  }
+
+  public async updateCurrentUser(
+    payload: UpdateCurrentUserProfilePayload,
+    signal?: AbortSignal,
+  ): Promise<CurrentUserProfile> {
+    const envelope = await this.request<ApiSuccessResponse<CurrentUserProfile>>(
+      '/api/v1/users/me',
+      {
+        method: 'PATCH',
+        body: payload,
+        signal,
+      },
+    );
+    return envelope.data;
+  }
+
+  public async deleteCurrentUser(
+    payload: DeleteCurrentUserAccountPayload,
+    signal?: AbortSignal,
+  ): Promise<DeleteCurrentUserAccountResult> {
+    const envelope =
+      await this.request<ApiSuccessResponse<DeleteCurrentUserAccountResult>>(
+        '/api/v1/users/me',
+        {
+          method: 'DELETE',
+          body: payload,
+          signal,
+        },
+      );
+    return envelope.data;
+  }
 }
 
-export function createAgrochordApiClient(config: ApiClientConfig): AgrochordApiClient {
+export function createAgrochordApiClient(
+  config: ApiClientConfig,
+): AgrochordApiClient {
   return new AgrochordApiClient(config);
 }
-

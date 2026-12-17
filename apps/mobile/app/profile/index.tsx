@@ -6,13 +6,13 @@ import {
   type AgrochordThemeColors,
   type ResolvedTheme,
 } from '@agrochord/design-tokens';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
   Check,
   ChevronLeft,
   ChevronRight,
-  CircleCheck,
   Copy,
   Landmark,
   LogOut,
@@ -39,6 +39,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BankEmblem } from '@/components/wallet/bank-emblem';
 import { WALLET_VIRTUAL_ACCOUNT } from '@/data/wallet-seed';
 import { useAppTheme, useThemedStyles } from '@/hooks/use-app-theme';
+import {
+  clearAuthSession,
+  useAuthSession,
+} from '@/hooks/use-auth-session';
+import { useCurrentUser } from '@/hooks/use-current-user';
+import { authClient } from '@/services/auth-client';
 import { useSettingsStore } from '@/stores/use-settings-store';
 import { useShopStore } from '@/stores/use-shop-store';
 import { useWalletStore } from '@/stores/use-wallet-store';
@@ -218,29 +224,6 @@ function createProfileStyles(
       paddingHorizontal: AGROCHORD_SPACING.md,
       paddingTop: AGROCHORD_SPACING.md + 4,
       gap: AGROCHORD_SPACING.sm + 2,
-    },
-    sessionBanner: {
-      flexDirection: 'row' as const,
-      alignItems: 'center' as const,
-      justifyContent: 'space-between' as const,
-      backgroundColor: colors.successSoft,
-      borderRadius: AGROCHORD_RADII.md,
-      paddingHorizontal: AGROCHORD_SPACING.sm + 2,
-      paddingVertical: AGROCHORD_SPACING.xs + 2,
-      gap: AGROCHORD_SPACING.xs,
-    },
-    sessionBannerLeft: {
-      flex: 1,
-      flexDirection: 'row' as const,
-      alignItems: 'center' as const,
-      gap: AGROCHORD_SPACING.xs,
-    },
-    sessionBannerText: {
-      flex: 1,
-      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs + 1,
-      lineHeight: 18,
-      fontWeight: AGROCHORD_TYPOGRAPHY.weights.medium,
-      color: colors.success,
     },
     navCard: {
       flexDirection: 'row' as const,
@@ -562,6 +545,9 @@ function createProfileStyles(
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const { data: currentUser } = useCurrentUser();
+  const { data: sessionData } = useAuthSession();
   const { colors, isDark } = useAppTheme();
   const styles = useThemedStyles(createProfileStyles);
 
@@ -594,9 +580,40 @@ export default function ProfileScreen() {
   const [bankError, setBankError] = useState('');
 
   const [logoutModalVisible, setLogoutModalVisible] = useState(false);
-  const [loggedOutNotice, setLoggedOutNotice] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  const initials = extractInitials(userProfile.fullName);
+  const displayName =
+    currentUser?.name?.trim() ||
+    sessionData?.user?.name?.trim() ||
+    userProfile.fullName;
+  const displayEmail =
+    currentUser?.email?.trim() ||
+    sessionData?.user?.email?.trim() ||
+    userProfile.email;
+  const hasAuthenticatedUser = Boolean(currentUser || sessionData?.user);
+  const profileSubline = hasAuthenticatedUser
+    ? currentUser?.phoneNumber?.trim() || displayEmail
+    : `${userProfile.memberId} · ${userProfile.locationLabel}`;
+  const initials = extractInitials(displayName);
+
+  const handleConfirmLogout = async () => {
+    if (isLoggingOut) {
+      return;
+    }
+
+    setIsLoggingOut(true);
+    try {
+      await authClient.signOut();
+    } catch {
+      // Clear local session state and redirect even if offline
+    } finally {
+      queryClient.clear();
+      await clearAuthSession(queryClient);
+      setLogoutModalVisible(false);
+      setIsLoggingOut(false);
+      router.replace('/(auth)/welcome');
+    }
+  };
 
   const verificationLabel =
     accountVerificationStatus === 'verified' &&
@@ -652,7 +669,7 @@ export default function ProfileScreen() {
       id: `bank-${selectedBankCode}-${Date.now()}`,
       bankName: matchedBank.name,
       maskedAccountNumber: masked,
-      accountHolderName: userProfile.fullName.toUpperCase(),
+      accountHolderName: displayName.toUpperCase(),
       shortCode: matchedBank.shortCode,
       accentColor: matchedBank.accentColor,
     });
@@ -708,10 +725,8 @@ export default function ProfileScreen() {
               </View>
             </View>
 
-            <Text style={styles.profileName}>{userProfile.fullName}</Text>
-            <Text style={styles.profileSubline}>
-              {userProfile.memberId} · {userProfile.locationLabel}
-            </Text>
+            <Text style={styles.profileName}>{displayName}</Text>
+            <Text style={styles.profileSubline}>{profileSubline}</Text>
 
             <View style={styles.heroBadgesRow}>
               <View style={styles.kycPill}>
@@ -739,24 +754,6 @@ export default function ProfileScreen() {
           </View>
 
           <View style={styles.cardsSheetContainer}>
-          {loggedOutNotice ? (
-            <View style={styles.sessionBanner}>
-              <View style={styles.sessionBannerLeft}>
-                <CircleCheck color={colors.success} size={18} strokeWidth={2.2} />
-                <Text style={styles.sessionBannerText}>
-                  Session reset requested. Authentication runs when connected to the API.
-                </Text>
-              </View>
-              <Pressable
-                onPress={() => setLoggedOutNotice(false)}
-                hitSlop={8}
-                accessibilityLabel="Dismiss notice"
-              >
-                <X color={colors.success} size={16} />
-              </Pressable>
-            </View>
-          ) : null}
-
           <Pressable
             onPress={() => router.push('/settings/verification')}
             style={({ pressed }) => [
@@ -820,7 +817,7 @@ export default function ProfileScreen() {
             <View style={styles.cardTextGroup}>
               <Text style={styles.cardTitle}>Personal Information</Text>
               <Text numberOfLines={1} style={styles.cardSubtitle}>
-                {userProfile.email}
+                {displayEmail}
               </Text>
             </View>
             <ChevronRight color={colors.textSecondary} size={18} />
@@ -1119,13 +1116,16 @@ export default function ProfileScreen() {
                 <Text style={styles.cancelButtonText}>Cancel</Text>
               </Pressable>
               <Pressable
-                onPress={() => {
-                  setLogoutModalVisible(false);
-                  setLoggedOutNotice(true);
-                }}
-                style={styles.dangerButton}
+                onPress={() => void handleConfirmLogout()}
+                disabled={isLoggingOut}
+                style={[
+                  styles.dangerButton,
+                  isLoggingOut ? { opacity: 0.65 } : null,
+                ]}
               >
-                <Text style={styles.dangerButtonText}>Log out</Text>
+                <Text style={styles.dangerButtonText}>
+                  {isLoggingOut ? 'Logging out...' : 'Log out'}
+                </Text>
               </Pressable>
             </View>
           </View>

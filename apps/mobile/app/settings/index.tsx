@@ -1,3 +1,4 @@
+import { ApiClientError } from '@agrochord/api-client';
 import {
   AGROCHORD_RADII,
   AGROCHORD_SPACING,
@@ -6,10 +7,13 @@ import {
   type ResolvedTheme,
   type ThemePreference,
 } from '@agrochord/design-tokens';
+import { deleteAccountInputSchema } from '@agrochord/validators';
+import { useQueryClient } from '@tanstack/react-query';
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
-  CircleCheck,
+  Eye,
+  EyeOff,
   Headphones,
   Lock,
   Monitor,
@@ -21,11 +25,24 @@ import {
   X,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SettingsHeader } from '@/components/settings/settings-header';
 import { SettingsRow } from '@/components/settings/settings-row';
 import { useAppTheme, useThemedStyles } from '@/hooks/use-app-theme';
+import { clearAuthSession } from '@/hooks/use-auth-session';
+import { agrochordApiClient } from '@/services/api-client';
+import { authClient } from '@/services/auth-client';
 import { useSettingsStore } from '@/stores/use-settings-store';
 
 interface ThemeOptionItem {
@@ -164,29 +181,6 @@ function createSettingsScreenStyles(
       color: colors.textSecondary,
       marginTop: AGROCHORD_SPACING.xxs,
     },
-    sessionBanner: {
-      flexDirection: 'row' as const,
-      alignItems: 'center' as const,
-      justifyContent: 'space-between' as const,
-      backgroundColor: colors.successSoft,
-      borderRadius: AGROCHORD_RADII.md,
-      paddingHorizontal: AGROCHORD_SPACING.sm + 2,
-      paddingVertical: AGROCHORD_SPACING.xs + 2,
-      gap: AGROCHORD_SPACING.xs,
-    },
-    sessionBannerContent: {
-      flex: 1,
-      flexDirection: 'row' as const,
-      alignItems: 'center' as const,
-      gap: AGROCHORD_SPACING.xs,
-    },
-    sessionBannerText: {
-      flex: 1,
-      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs + 1,
-      lineHeight: 18,
-      fontWeight: AGROCHORD_TYPOGRAPHY.weights.medium,
-      color: colors.success,
-    },
     modalOverlay: {
       flex: 1,
       backgroundColor: 'rgba(9, 20, 14, 0.56)',
@@ -221,6 +215,38 @@ function createSettingsScreenStyles(
       lineHeight: 21,
       color: colors.textSecondary,
     },
+    passwordFieldGroup: {
+      gap: 6,
+    },
+    passwordLabel: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.sm,
+      lineHeight: 19,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.semibold,
+      color: colors.textPrimary,
+    },
+    passwordInputRow: {
+      height: 48,
+      borderRadius: AGROCHORD_RADII.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: isDark ? colors.surfaceSecondary : colors.background,
+      paddingHorizontal: AGROCHORD_SPACING.sm + 2,
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      gap: AGROCHORD_SPACING.xs,
+    },
+    passwordTextInput: {
+      flex: 1,
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.md,
+      color: colors.textPrimary,
+      paddingVertical: 0,
+    },
+    deleteErrorText: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs + 1,
+      lineHeight: 18,
+      color: colors.error,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.medium,
+    },
     modalActions: {
       flexDirection: 'row' as const,
       gap: AGROCHORD_SPACING.sm,
@@ -247,6 +273,9 @@ function createSettingsScreenStyles(
       alignItems: 'center' as const,
       justifyContent: 'center' as const,
     },
+    modalConfirmDisabled: {
+      opacity: 0.65,
+    },
     modalConfirmText: {
       fontSize: AGROCHORD_TYPOGRAPHY.sizes.sm + 1,
       fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
@@ -257,6 +286,7 @@ function createSettingsScreenStyles(
 
 export default function SettingsScreen() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
   const { colors, isDark, preference, setPreference } = useAppTheme();
   const styles = useThemedStyles(createSettingsScreenStyles);
@@ -264,7 +294,10 @@ export default function SettingsScreen() {
   const joinBulkOrders = useSettingsStore((state) => state.joinBulkOrders);
 
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
-  const [deleteNoticeVisible, setDeleteNoticeVisible] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [showDeletePassword, setShowDeletePassword] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
 
   const activeThemeIcon =
     preference === 'light' ? (
@@ -275,9 +308,59 @@ export default function SettingsScreen() {
       <Monitor color={colors.textPrimary} size={19} strokeWidth={2} />
     );
 
-  const handleConfirmDeleteAccount = () => {
+  const handleOpenDeleteModal = () => {
+    setDeletePassword('');
+    setShowDeletePassword(false);
+    setDeleteError('');
+    setDeleteModalVisible(true);
+  };
+
+  const handleCloseDeleteModal = () => {
+    if (isDeletingAccount) {
+      return;
+    }
     setDeleteModalVisible(false);
-    setDeleteNoticeVisible(true);
+    setDeleteError('');
+  };
+
+  const handleConfirmDeleteAccount = async () => {
+    if (isDeletingAccount) {
+      return;
+    }
+
+    const parsed = deleteAccountInputSchema.safeParse({
+      password: deletePassword,
+    });
+    if (!parsed.success) {
+      setDeleteError(
+        parsed.error.issues[0]?.message ??
+          'Enter your current password to confirm.',
+      );
+      return;
+    }
+
+    setDeleteError('');
+    setIsDeletingAccount(true);
+
+    try {
+      await agrochordApiClient.deleteCurrentUser({
+        password: parsed.data.password,
+      });
+
+      await authClient.signOut().catch(() => undefined);
+      queryClient.clear();
+      await clearAuthSession(queryClient);
+      setDeleteModalVisible(false);
+      router.replace('/(auth)/welcome');
+    } catch (error: unknown) {
+      if (error instanceof ApiClientError) {
+        setDeleteError(error.message);
+      } else {
+        setDeleteError('Could not close your account right now. Try again.');
+      }
+    } finally {
+      setIsDeletingAccount(false);
+    }
   };
 
   return (
@@ -294,25 +377,6 @@ export default function SettingsScreen() {
           { paddingBottom: insets.bottom + AGROCHORD_SPACING.xl },
         ]}
       >
-        {deleteNoticeVisible ? (
-          <View style={styles.sessionBanner}>
-            <View style={styles.sessionBannerContent}>
-              <CircleCheck color={colors.success} size={18} strokeWidth={2.2} />
-              <Text style={styles.sessionBannerText}>
-                Account deletion request recorded. Active balances and holdings
-                are verified before closure.
-              </Text>
-            </View>
-            <Pressable
-              onPress={() => setDeleteNoticeVisible(false)}
-              hitSlop={8}
-              accessibilityLabel="Dismiss deletion notice"
-            >
-              <X color={colors.success} size={16} />
-            </Pressable>
-          </View>
-        ) : null}
-
         <View style={styles.sectionBlock}>
           <Text style={styles.sectionLabel}>Selling</Text>
           <View style={styles.groupCard}>
@@ -427,7 +491,7 @@ export default function SettingsScreen() {
         </View>
 
         <Pressable
-          onPress={() => setDeleteModalVisible(true)}
+          onPress={handleOpenDeleteModal}
           accessibilityRole="button"
           accessibilityLabel="Delete account"
           style={({ pressed }) => [
@@ -446,14 +510,18 @@ export default function SettingsScreen() {
         visible={deleteModalVisible}
         transparent
         animationType="fade"
-        onRequestClose={() => setDeleteModalVisible(false)}
+        onRequestClose={handleCloseDeleteModal}
       >
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.modalOverlay}
+        >
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Delete your account?</Text>
               <Pressable
-                onPress={() => setDeleteModalVisible(false)}
+                onPress={handleCloseDeleteModal}
+                disabled={isDeletingAccount}
                 hitSlop={8}
                 accessibilityLabel="Close dialog"
               >
@@ -461,25 +529,65 @@ export default function SettingsScreen() {
               </Pressable>
             </View>
             <Text style={styles.modalBody}>
-              This permanently removes your Agrochord profile and preferences
-              once all wallet balances and active farm holdings are settled.
+              This deactivates your Agrochord profile and closes all active
+              sessions. All wallet balances and active farm holdings must be
+              settled first.
             </Text>
+
+            <View style={styles.passwordFieldGroup}>
+              <Text style={styles.passwordLabel}>Confirm password</Text>
+              <View style={styles.passwordInputRow}>
+                <TextInput
+                  value={deletePassword}
+                  onChangeText={setDeletePassword}
+                  secureTextEntry={!showDeletePassword}
+                  placeholder="Enter your password"
+                  placeholderTextColor={colors.textMuted}
+                  style={styles.passwordTextInput}
+                />
+                <Pressable
+                  onPress={() => setShowDeletePassword((previous) => !previous)}
+                  hitSlop={8}
+                  accessibilityLabel="Toggle password visibility"
+                >
+                  {showDeletePassword ? (
+                    <EyeOff color={colors.textSecondary} size={18} />
+                  ) : (
+                    <Eye color={colors.textSecondary} size={18} />
+                  )}
+                </Pressable>
+              </View>
+            </View>
+
+            {deleteError ? (
+              <Text style={styles.deleteErrorText}>{deleteError}</Text>
+            ) : null}
+
             <View style={styles.modalActions}>
               <Pressable
-                onPress={() => setDeleteModalVisible(false)}
+                onPress={handleCloseDeleteModal}
+                disabled={isDeletingAccount}
                 style={styles.modalCancelButton}
               >
                 <Text style={styles.modalCancelText}>Cancel</Text>
               </Pressable>
               <Pressable
-                onPress={handleConfirmDeleteAccount}
-                style={styles.modalConfirmButton}
+                onPress={() => void handleConfirmDeleteAccount()}
+                disabled={isDeletingAccount}
+                style={[
+                  styles.modalConfirmButton,
+                  isDeletingAccount ? styles.modalConfirmDisabled : null,
+                ]}
               >
-                <Text style={styles.modalConfirmText}>Delete</Text>
+                {isDeletingAccount ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <Text style={styles.modalConfirmText}>Delete</Text>
+                )}
               </Pressable>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
