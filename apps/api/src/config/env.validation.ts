@@ -35,6 +35,11 @@ const envSchema = z.object({
     .url('BETTER_AUTH_URL must be a valid URL')
     .default('http://localhost:4000'),
   RESEND_API_KEY: z.string().optional().default(''),
+  ALLOW_CONSOLE_OTP: z
+    .enum(['true', 'false'])
+    .optional()
+    .default('false')
+    .transform((value) => value === 'true'),
   EMAIL_FROM: z
     .string()
     .min(1)

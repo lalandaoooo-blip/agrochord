@@ -51,6 +51,7 @@ export class EmailService {
   private readonly resendClient: Resend | null;
   private readonly fromAddress: string;
   private readonly isProduction: boolean;
+  private readonly allowConsoleOtp: boolean;
 
   public constructor(
     private readonly configService: ConfigService<ValidatedEnv, true>,
@@ -59,6 +60,9 @@ export class EmailService {
     this.fromAddress = this.configService.get('EMAIL_FROM', { infer: true });
     this.isProduction =
       this.configService.get('NODE_ENV', { infer: true }) === 'production';
+    this.allowConsoleOtp = this.configService.get('ALLOW_CONSOLE_OTP', {
+      infer: true,
+    });
     this.resendClient = apiKey.trim().length > 0 ? new Resend(apiKey) : null;
   }
 
@@ -66,7 +70,7 @@ export class EmailService {
     const copy = OTP_EMAIL_COPY[input.type];
 
     if (!this.resendClient) {
-      if (this.isProduction) {
+      if (this.isProduction && !this.allowConsoleOtp) {
         this.logger.error(
           `RESEND_API_KEY is missing in production; unable to deliver ${input.type} OTP to ${input.email}`,
         );
@@ -74,7 +78,7 @@ export class EmailService {
       }
 
       this.logger.log(
-        `[DEV EMAIL OTP] type=${input.type} recipient=${input.email} otp=${input.otp}`,
+        `[EMAIL OTP] type=${input.type} recipient=${input.email} otp=${input.otp}`,
       );
       return;
     }

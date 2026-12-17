@@ -4,6 +4,7 @@
   "packageManager": "pnpm@10.33.0",
   "scripts": {
     "build": "turbo run build",
+    "start": "pnpm --filter @agrochord/api start:prod",
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint",
     "dev:api": "pnpm --filter @agrochord/api dev",
