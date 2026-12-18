@@ -1,11 +1,16 @@
 import type {
   AssetCategory,
   CatalogRiskLevel,
+  DeliveryTierType,
+  FulfillmentOrderStatus,
+  FulfillmentOrderType,
   HoldingStatus,
   KycStatus,
   LedgerDirection,
   LedgerTransactionKind,
   LedgerTransactionStatus,
+  MarketListingStatus,
+  MarketSellerType,
   SubscriptionStatus,
   UserRole,
 } from './enums';
@@ -204,6 +209,8 @@ export interface CatalogAssetItem {
   unitAreaSqm: number | null;
   supportsRecurringYield: boolean;
   availableUnits: number;
+  userListedUnits: number;
+  isInfiniteSupply: boolean;
   isCoreLaunch: boolean;
   sparklinePoints: number[];
   priceUpdatedAt: string;
@@ -319,4 +326,262 @@ export interface LandSubscriptionMutationResult {
   subscription: LandSubscriptionItem;
   transactionReference: string | null;
   chargedAmountKobo: KoboAmount;
+}
+
+export type SellHoldingChannel = 'MARKET' | 'BULK';
+
+export interface PurchaseAssetPayload {
+  assetId: string;
+  quantity: number;
+  leaseYears?: number;
+  idempotencyKey?: string;
+}
+
+export interface HoldingsListQuery {
+  status?: HoldingStatus;
+  category?: AssetCategory;
+  page?: number;
+  limit?: number;
+}
+
+export interface SellHoldingPayload {
+  channel: SellHoldingChannel;
+  quantity?: number;
+  idempotencyKey?: string;
+}
+
+export interface ProcessHoldingPayload {
+  optionId: string;
+  notes?: string;
+  idempotencyKey?: string;
+}
+
+export interface DeliverHoldingPayload {
+  deliveryTier: DeliveryTierType;
+  recipientName: string;
+  recipientPhone: string;
+  deliveryAddress: string;
+  deliveryState: string;
+  notes?: string;
+  idempotencyKey?: string;
+}
+
+export interface CreateYieldPayoutPayload {
+  amountKobo: KoboAmount;
+  cycleIndex?: number;
+  description?: string;
+  idempotencyKey?: string;
+}
+
+export interface MarketListingItem {
+  id: string;
+  holdingId: string;
+  sellerUserId: string;
+  assetId: string;
+  assetSlug: string;
+  assetName: string;
+  originalQuantity: number;
+  remainingQuantity: number;
+  unitPriceKobo: KoboAmount;
+  channel: SellHoldingChannel;
+  status: MarketListingStatus;
+  cancelledAt: string | null;
+  filledAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MarketTradeItem {
+  id: string;
+  assetId: string;
+  buyerHoldingId: string;
+  buyerUserId: string;
+  sellerType: MarketSellerType;
+  sellerUserId: string | null;
+  marketListingId: string | null;
+  quantity: number;
+  unitPriceKobo: KoboAmount;
+  grossAmountKobo: KoboAmount;
+  feeAmountKobo: KoboAmount;
+  sellerNetAmountKobo: KoboAmount;
+  reference: string;
+  createdAt: string;
+}
+
+export interface FulfillmentTimelineStep {
+  status: FulfillmentOrderStatus;
+  label: string;
+  description: string;
+  completed: boolean;
+  timestamp: string | null;
+}
+
+export interface FulfillmentOptionItem {
+  id: string;
+  title: string;
+  description: string;
+  feeKobo: KoboAmount;
+  estimatedDays: number;
+  availableCategories: AssetCategory[];
+}
+
+export interface FulfillmentOrderItem {
+  id: string;
+  holdingId: string;
+  userId: string;
+  type: FulfillmentOrderType;
+  status: FulfillmentOrderStatus;
+  optionId: string | null;
+  optionLabel: string | null;
+  deliveryTier: DeliveryTierType | null;
+  recipientName: string | null;
+  recipientPhone: string | null;
+  deliveryAddress: string | null;
+  deliveryState: string | null;
+  feePaidKobo: KoboAmount;
+  reference: string;
+  notes: string | null;
+  timeline: FulfillmentTimelineStep[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface YieldPayoutItem {
+  id: string;
+  holdingId: string;
+  userId: string;
+  assetId: string;
+  assetName: string;
+  assetSlug: string;
+  amountKobo: KoboAmount;
+  cycleIndex: number;
+  reference: string;
+  description: string | null;
+  paidAt: string;
+}
+
+export interface HoldingItem {
+  id: string;
+  userId: string;
+  assetId: string;
+  landSubscriptionId: string | null;
+  quantity: number;
+  soldQuantity: number;
+  remainingQuantity: number;
+  allocatedLandUnits: number;
+  leaseYears: number | null;
+  unitPriceKobo: KoboAmount;
+  currentValueKobo: KoboAmount;
+  purchasePriceKobo: KoboAmount;
+  insurancePaidKobo: KoboAmount;
+  totalYieldEarnedKobo: KoboAmount;
+  purchaseReference: string | null;
+  status: HoldingStatus;
+  maturityProgressPercent: number;
+  purchasedAt: string;
+  estimatedMaturityAt: string;
+  maturedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  asset: CatalogAssetItem;
+  activeListing: MarketListingItem | null;
+  latestFulfillmentOrder: FulfillmentOrderItem | null;
+}
+
+export interface HoldingDetail extends HoldingItem {
+  listings: MarketListingItem[];
+  buyerTrades: MarketTradeItem[];
+  fulfillmentOrders: FulfillmentOrderItem[];
+  yieldPayouts: YieldPayoutItem[];
+  availableProcessingOptions: FulfillmentOptionItem[];
+}
+
+export interface HoldingsSummary {
+  totalHoldings: number;
+  activeGrowingCount: number;
+  maturedCount: number;
+  listedCount: number;
+  fulfillmentCount: number;
+  completedCount: number;
+  totalPortfolioValueKobo: KoboAmount;
+  totalPrincipalKobo: KoboAmount;
+  totalYieldEarnedKobo: KoboAmount;
+}
+
+export interface HoldingsListResponse extends PaginatedResponse<HoldingItem> {
+  summary: HoldingsSummary;
+}
+
+export interface PurchaseHoldingResult {
+  holding: HoldingItem;
+  trades: MarketTradeItem[];
+  transactionReference: string;
+  principalKobo: KoboAmount;
+  insurancePaidKobo: KoboAmount;
+  totalChargedKobo: KoboAmount;
+  walletAvailableBalanceKobo: KoboAmount;
+}
+
+export interface SellHoldingResult {
+  holding: HoldingItem;
+  listing: MarketListingItem;
+  estimatedNetProceedsKobo: KoboAmount;
+  platformFeeRateBps: number;
+}
+
+export interface CancelListingResult {
+  holding: HoldingItem;
+  listing: MarketListingItem;
+}
+
+export interface FulfillmentMutationResult {
+  holding: HoldingItem;
+  order: FulfillmentOrderItem;
+  transactionReference: string;
+  walletAvailableBalanceKobo: KoboAmount;
+}
+
+export interface CreateYieldPayoutResult {
+  yieldPayout: YieldPayoutItem;
+  transactionReference: string;
+  walletAvailableBalanceKobo: KoboAmount;
+}
+
+export interface ReturnsSummary {
+  totalYieldEarnedKobo: KoboAmount;
+  payoutCount: number;
+  recurringHoldingsCount: number;
+}
+
+export interface ReturnsListResponse extends PaginatedResponse<YieldPayoutItem> {
+  summary: ReturnsSummary;
+}
+
+export interface DashboardHoldingHighlight {
+  holdingId: string;
+  assetId: string;
+  assetName: string;
+  assetCategory: AssetCategory;
+  quantity: number;
+  remainingQuantity: number;
+  currentValueKobo: KoboAmount;
+  status: HoldingStatus;
+  maturityProgressPercent: number;
+  estimatedMaturityAt: string;
+}
+
+export interface DashboardSummaryResponse {
+  walletAvailableBalanceKobo: KoboAmount;
+  walletLockedBalanceKobo: KoboAmount;
+  portfolioValueKobo: KoboAmount;
+  totalPrincipalKobo: KoboAmount;
+  totalYieldEarnedKobo: KoboAmount;
+  unrealizedGainKobo: KoboAmount;
+  activeHoldingsCount: number;
+  maturedHoldingsCount: number;
+  listedHoldingsCount: number;
+  activeLandSubscription: LandSubscriptionItem | null;
+  recentHoldings: DashboardHoldingHighlight[];
+  recentTransactions: WalletLedgerTransactionItem[];
+  recentYieldPayouts: YieldPayoutItem[];
 }

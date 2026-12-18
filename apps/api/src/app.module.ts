@@ -8,8 +8,10 @@ import { AuthGuard } from './auth/guards/auth.guard';
 import { RolesGuard } from './auth/guards/roles.guard';
 import { BigIntSerializerInterceptor } from './common/interceptors/bigint-serializer.interceptor';
 import { validateEnv, type ValidatedEnv } from './config/env.validation';
+import { DashboardModule } from './dashboard/dashboard.module';
 import { DatabaseModule } from './database/database.module';
 import { HealthModule } from './health/health.module';
+import { HoldingsModule } from './holdings/holdings.module';
 import { LandModule } from './land/land.module';
 import { UsersModule } from './users/users.module';
 import { WalletModule } from './wallet/wallet.module';
@@ -38,6 +40,8 @@ import { WalletModule } from './wallet/wallet.module';
     WalletModule,
     AssetsModule,
     LandModule,
+    HoldingsModule,
+    DashboardModule,
   ],
   providers: [
     {

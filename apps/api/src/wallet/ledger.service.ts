@@ -55,6 +55,25 @@ export interface UserLockFundsParams {
 
 export interface SettleLockedFundsParams extends UserWalletMovementParams {}
 
+export type AssetPurchaseLedgerParams = Omit<
+  UserWalletMovementParams,
+  'systemAccountCode' | 'kind'
+>;
+
+export interface SettleMarketSaleFromEscrowParams {
+  sellerUserId: string;
+  grossAmountKobo: bigint;
+  feeAmountKobo: bigint;
+  sellerNetAmountKobo: bigint;
+  reference: string;
+  title: string;
+  description: string;
+  iconKind: string;
+  assetLabel?: string | null;
+  breakdownRows?: WalletLedgerBreakdownItem[];
+  metadata?: Prisma.InputJsonValue;
+}
+
 interface LockedWalletRow {
   id: string;
   availableBalanceKobo: bigint;
@@ -612,6 +631,203 @@ export class LedgerService {
         reference: createdTransaction.reference,
         replayed: false,
         userWallet: updatedUserWallet,
+      };
+    });
+  }
+
+  public async recordAssetPurchase(
+    params: AssetPurchaseLedgerParams,
+    externalTx?: Prisma.TransactionClient,
+  ): Promise<WalletMovementResult> {
+    return this.debitUserWallet(
+      {
+        ...params,
+        systemAccountCode: SYSTEM_ACCOUNT_CODES.HOLDINGS_ESCROW,
+        kind: WalletTransactionKind.ASSET_PURCHASE,
+      },
+      externalTx,
+    );
+  }
+
+  public async settleMarketSaleFromEscrow(
+    params: SettleMarketSaleFromEscrowParams,
+    externalTx?: Prisma.TransactionClient,
+  ): Promise<WalletMovementResult> {
+    this.assertPositiveAmount(params.grossAmountKobo);
+    this.assertPositiveAmount(params.sellerNetAmountKobo);
+
+    if (
+      params.feeAmountKobo < 0n ||
+      params.sellerNetAmountKobo + params.feeAmountKobo !==
+        params.grossAmountKobo
+    ) {
+      throw new BadRequestException({
+        error: 'INVALID_SETTLEMENT_AMOUNTS',
+        message: 'Market sale gross amount must equal seller net plus fee',
+      });
+    }
+
+    return this.runInTransaction(externalTx, async (transactionClient) => {
+      const sellerWallet = await this.ensureUserWallet(
+        params.sellerUserId,
+        transactionClient,
+      );
+
+      const existingTransaction =
+        await transactionClient.ledgerTransaction.findUnique({
+          where: { reference: params.reference },
+          include: { entries: true },
+        });
+
+      if (existingTransaction) {
+        const matchingSellerCredit = existingTransaction.entries.find(
+          (entry) =>
+            entry.walletId === sellerWallet.id &&
+            entry.direction === LedgerDirection.CREDIT &&
+            entry.amountKobo === params.sellerNetAmountKobo,
+        );
+
+        if (
+          !matchingSellerCredit ||
+          existingTransaction.kind !== WalletTransactionKind.ASSET_SALE
+        ) {
+          throw new ConflictException({
+            error: 'IDEMPOTENCY_CONFLICT',
+            message:
+              'Settlement reference was already used for a different operation',
+          });
+        }
+
+        return {
+          transactionId: existingTransaction.id,
+          reference: existingTransaction.reference,
+          replayed: true,
+          userWallet: sellerWallet,
+        };
+      }
+
+      const escrowWallet = await this.ensureSystemWallet(
+        SYSTEM_ACCOUNT_CODES.HOLDINGS_ESCROW,
+        transactionClient,
+      );
+      const revenueWallet =
+        params.feeAmountKobo > 0n
+          ? await this.ensureSystemWallet(
+              SYSTEM_ACCOUNT_CODES.REVENUE,
+              transactionClient,
+            )
+          : null;
+
+      const walletIdsToLock = revenueWallet
+        ? [escrowWallet.id, sellerWallet.id, revenueWallet.id]
+        : [escrowWallet.id, sellerWallet.id];
+
+      const lockedMap = await this.lockWalletsForUpdate(
+        transactionClient,
+        walletIdsToLock,
+      );
+      const lockedEscrow = lockedMap.get(escrowWallet.id);
+      const lockedSeller = lockedMap.get(sellerWallet.id);
+      const lockedRevenue = revenueWallet
+        ? lockedMap.get(revenueWallet.id)
+        : undefined;
+
+      if (
+        !lockedEscrow ||
+        !lockedSeller ||
+        (revenueWallet && !lockedRevenue)
+      ) {
+        throw new NotFoundException({
+          error: 'WALLET_NOT_FOUND',
+          message: 'Required settlement wallet could not be locked',
+        });
+      }
+
+      if (lockedEscrow.availableBalanceKobo < params.grossAmountKobo) {
+        throw new ConflictException({
+          error: 'INSUFFICIENT_ESCROW_FUNDS',
+          message: 'Escrow balance is insufficient to settle seller proceeds',
+        });
+      }
+
+      const nextEscrowBalance =
+        lockedEscrow.availableBalanceKobo - params.grossAmountKobo;
+      const nextSellerBalance =
+        lockedSeller.availableBalanceKobo + params.sellerNetAmountKobo;
+
+      await transactionClient.wallet.update({
+        where: { id: escrowWallet.id },
+        data: { availableBalanceKobo: nextEscrowBalance },
+      });
+
+      const updatedSellerWallet = await transactionClient.wallet.update({
+        where: { id: sellerWallet.id },
+        data: { availableBalanceKobo: nextSellerBalance },
+      });
+
+      const ledgerEntries: Array<{
+        walletId: string;
+        direction: LedgerDirection;
+        amountKobo: bigint;
+        balanceAfterKobo: bigint;
+      }> = [
+        {
+          walletId: escrowWallet.id,
+          direction: LedgerDirection.DEBIT,
+          amountKobo: params.grossAmountKobo,
+          balanceAfterKobo: nextEscrowBalance,
+        },
+        {
+          walletId: sellerWallet.id,
+          direction: LedgerDirection.CREDIT,
+          amountKobo: params.sellerNetAmountKobo,
+          balanceAfterKobo: nextSellerBalance,
+        },
+      ];
+
+      if (revenueWallet && lockedRevenue && params.feeAmountKobo > 0n) {
+        const nextRevenueBalance =
+          lockedRevenue.availableBalanceKobo + params.feeAmountKobo;
+        await transactionClient.wallet.update({
+          where: { id: revenueWallet.id },
+          data: { availableBalanceKobo: nextRevenueBalance },
+        });
+        ledgerEntries.push({
+          walletId: revenueWallet.id,
+          direction: LedgerDirection.CREDIT,
+          amountKobo: params.feeAmountKobo,
+          balanceAfterKobo: nextRevenueBalance,
+        });
+      }
+
+      const createdTransaction =
+        await transactionClient.ledgerTransaction.create({
+          data: {
+            reference: params.reference,
+            kind: WalletTransactionKind.ASSET_SALE,
+            status: WalletTransactionStatus.SUCCESSFUL,
+            title: params.title,
+            description: params.description,
+            iconKind: params.iconKind,
+            assetLabel: params.assetLabel ?? null,
+            grossAmountKobo: params.grossAmountKobo,
+            feeKobo: params.feeAmountKobo,
+            netAmountKobo: params.sellerNetAmountKobo,
+            breakdownJson: params.breakdownRows
+              ? (params.breakdownRows as unknown as Prisma.InputJsonValue)
+              : Prisma.JsonNull,
+            metadata: params.metadata ?? Prisma.JsonNull,
+            entries: {
+              create: ledgerEntries,
+            },
+          },
+        });
+
+      return {
+        transactionId: createdTransaction.id,
+        reference: createdTransaction.reference,
+        replayed: false,
+        userWallet: updatedSellerWallet,
       };
     });
   }

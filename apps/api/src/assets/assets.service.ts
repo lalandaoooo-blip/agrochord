@@ -17,6 +17,7 @@ import {
   AssetCategory,
   type Asset,
   type AssetPriceSnapshot,
+  MarketListingStatus,
   Prisma,
   SubscriptionStatus,
 } from '@prisma/client';
@@ -73,7 +74,10 @@ function parseSparklinePoints(rawValue: Prisma.JsonValue | null): number[] {
   return points;
 }
 
-function serializeCatalogAsset(asset: Asset): CatalogAssetItem {
+export function serializeCatalogAsset(
+  asset: Asset,
+  userListedUnits = 0,
+): CatalogAssetItem {
   return {
     id: asset.id,
     slug: asset.slug,
@@ -103,6 +107,8 @@ function serializeCatalogAsset(asset: Asset): CatalogAssetItem {
     unitAreaSqm: asset.unitAreaSqm,
     supportsRecurringYield: asset.supportsRecurringYield,
     availableUnits: asset.availableUnits,
+    userListedUnits,
+    isInfiniteSupply: asset.isInfiniteSupply,
     isCoreLaunch: asset.isCoreLaunch,
     sparklinePoints: parseSparklinePoints(asset.sparklinePointsJson),
     priceUpdatedAt: asset.priceUpdatedAt.toISOString(),
@@ -181,6 +187,37 @@ export class AssetsService {
     };
   }
 
+  public async getUserListedUnitsMap(
+    assetIds: string[],
+  ): Promise<Map<string, number>> {
+    const listedUnitsMap = new Map<string, number>();
+    if (assetIds.length === 0) {
+      return listedUnitsMap;
+    }
+
+    const groupedListings = await this.prismaService.marketListing.groupBy({
+      by: ['assetId'],
+      where: {
+        assetId: { in: assetIds },
+        status: {
+          in: [
+            MarketListingStatus.OPEN,
+            MarketListingStatus.PARTIALLY_FILLED,
+          ],
+        },
+      },
+      _sum: {
+        remainingQuantity: true,
+      },
+    });
+
+    for (const group of groupedListings) {
+      listedUnitsMap.set(group.assetId, group._sum.remainingQuantity ?? 0);
+    }
+
+    return listedUnitsMap;
+  }
+
   public async listAssets(
     query: AssetsListQueryInput,
   ): Promise<AssetsListResponse> {
@@ -230,10 +267,16 @@ export class AssetsService {
       this.buildSummary(),
     ]);
 
+    const listedUnitsMap = await this.getUserListedUnitsMap(
+      assets.map((asset) => asset.id),
+    );
+
     const totalPages = Math.max(1, Math.ceil(totalItems / query.limit));
 
     return {
-      items: assets.map(serializeCatalogAsset),
+      items: assets.map((asset) =>
+        serializeCatalogAsset(asset, listedUnitsMap.get(asset.id) ?? 0),
+      ),
       pagination: {
         page: query.page,
         limit: query.limit,
@@ -300,8 +343,10 @@ export class AssetsService {
       }
     }
 
+    const listedUnitsMap = await this.getUserListedUnitsMap([asset.id]);
+
     return {
-      ...serializeCatalogAsset(asset),
+      ...serializeCatalogAsset(asset, listedUnitsMap.get(asset.id) ?? 0),
       description: asset.description,
       earlyExitPolicy: asset.earlyExitPolicy,
       plantableExamples: asset.plantableExamples,

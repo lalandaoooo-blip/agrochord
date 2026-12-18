@@ -3,27 +3,42 @@ import type {
   ApiSuccessResponse,
   AssetsListQuery,
   AssetsListResponse,
+  CancelListingResult,
   CatalogAssetDetail,
   ChangeLandPlanPayload,
   CreateBankAccountPayload,
   CreateLandSubscriptionPayload,
   CurrentUserProfile,
+  DashboardSummaryResponse,
   DeleteCurrentUserAccountPayload,
   DeleteCurrentUserAccountResult,
+  DeliverHoldingPayload,
+  FulfillmentMutationResult,
+  FulfillmentOrderItem,
   HealthCheckResponse,
+  HoldingDetail,
+  HoldingsListQuery,
+  HoldingsListResponse,
   LandPlanItem,
   LandSubscriptionItem,
   LandSubscriptionMutationResult,
   MyLandSubscriptionsResponse,
   NigerianBankOption,
   PaginatedResponse,
+  ProcessHoldingPayload,
+  PurchaseAssetPayload,
+  PurchaseHoldingResult,
   RenewLandSubscriptionPayload,
+  ReturnsListResponse,
   SavedBankAccountItem,
+  SellHoldingPayload,
+  SellHoldingResult,
   UpdateCurrentUserProfilePayload,
   UpdateLandSubscriptionPayload,
   WalletLedgerTransactionItem,
   WalletSummaryResponse,
   WalletTransactionsQuery,
+  YieldPayoutItem,
 } from '@agrochord/types';
 
 export interface ApiClientConfig {
@@ -434,6 +449,201 @@ export class AgrochordApiClient {
       {
         method: 'PATCH',
         body: payload,
+        signal,
+      },
+    );
+    return envelope.data;
+  }
+
+  public async purchaseAsset(
+    payload: PurchaseAssetPayload,
+    signal?: AbortSignal,
+  ): Promise<PurchaseHoldingResult> {
+    const envelope = await this.request<ApiSuccessResponse<PurchaseHoldingResult>>(
+      '/api/v1/holdings/purchase',
+      {
+        method: 'POST',
+        body: payload,
+        signal,
+      },
+    );
+    return envelope.data;
+  }
+
+  public async listHoldings(
+    query: HoldingsListQuery = {},
+    signal?: AbortSignal,
+  ): Promise<HoldingsListResponse> {
+    const searchParams = new URLSearchParams();
+    if (query.status) {
+      searchParams.set('status', query.status);
+    }
+    if (query.category) {
+      searchParams.set('category', query.category);
+    }
+    if (query.page !== undefined) {
+      searchParams.set('page', String(query.page));
+    }
+    if (query.limit !== undefined) {
+      searchParams.set('limit', String(query.limit));
+    }
+
+    const queryString = searchParams.toString();
+    const path = queryString
+      ? `/api/v1/holdings?${queryString}`
+      : '/api/v1/holdings';
+
+    const envelope = await this.request<ApiSuccessResponse<HoldingsListResponse>>(
+      path,
+      {
+        method: 'GET',
+        signal,
+      },
+    );
+    return envelope.data;
+  }
+
+  public async getHoldingDetail(
+    holdingId: string,
+    signal?: AbortSignal,
+  ): Promise<HoldingDetail> {
+    const envelope = await this.request<ApiSuccessResponse<HoldingDetail>>(
+      `/api/v1/holdings/${encodeURIComponent(holdingId)}`,
+      {
+        method: 'GET',
+        signal,
+      },
+    );
+    return envelope.data;
+  }
+
+  public async sellHolding(
+    holdingId: string,
+    payload: SellHoldingPayload,
+    signal?: AbortSignal,
+  ): Promise<SellHoldingResult> {
+    const envelope = await this.request<ApiSuccessResponse<SellHoldingResult>>(
+      `/api/v1/holdings/${encodeURIComponent(holdingId)}/sell`,
+      {
+        method: 'POST',
+        body: payload,
+        signal,
+      },
+    );
+    return envelope.data;
+  }
+
+  public async cancelHoldingListing(
+    holdingId: string,
+    signal?: AbortSignal,
+  ): Promise<CancelListingResult> {
+    const envelope = await this.request<ApiSuccessResponse<CancelListingResult>>(
+      `/api/v1/holdings/${encodeURIComponent(holdingId)}/listing/cancel`,
+      {
+        method: 'POST',
+        signal,
+      },
+    );
+    return envelope.data;
+  }
+
+  public async processHolding(
+    holdingId: string,
+    payload: ProcessHoldingPayload,
+    signal?: AbortSignal,
+  ): Promise<FulfillmentMutationResult> {
+    const envelope = await this.request<ApiSuccessResponse<FulfillmentMutationResult>>(
+      `/api/v1/holdings/${encodeURIComponent(holdingId)}/process`,
+      {
+        method: 'POST',
+        body: payload,
+        signal,
+      },
+    );
+    return envelope.data;
+  }
+
+  public async deliverHolding(
+    holdingId: string,
+    payload: DeliverHoldingPayload,
+    signal?: AbortSignal,
+  ): Promise<FulfillmentMutationResult> {
+    const envelope = await this.request<ApiSuccessResponse<FulfillmentMutationResult>>(
+      `/api/v1/holdings/${encodeURIComponent(holdingId)}/deliver`,
+      {
+        method: 'POST',
+        body: payload,
+        signal,
+      },
+    );
+    return envelope.data;
+  }
+
+  public async getHoldingFulfillment(
+    holdingId: string,
+    signal?: AbortSignal,
+  ): Promise<FulfillmentOrderItem[]> {
+    const envelope = await this.request<ApiSuccessResponse<FulfillmentOrderItem[]>>(
+      `/api/v1/holdings/${encodeURIComponent(holdingId)}/fulfillment`,
+      {
+        method: 'GET',
+        signal,
+      },
+    );
+    return envelope.data;
+  }
+
+  public async getHoldingYields(
+    holdingId: string,
+    signal?: AbortSignal,
+  ): Promise<YieldPayoutItem[]> {
+    const envelope = await this.request<ApiSuccessResponse<YieldPayoutItem[]>>(
+      `/api/v1/holdings/${encodeURIComponent(holdingId)}/yields`,
+      {
+        method: 'GET',
+        signal,
+      },
+    );
+    return envelope.data;
+  }
+
+  public async listReturns(
+    query: { holdingId?: string; page?: number; limit?: number } = {},
+    signal?: AbortSignal,
+  ): Promise<ReturnsListResponse> {
+    const searchParams = new URLSearchParams();
+    if (query.holdingId) {
+      searchParams.set('holdingId', query.holdingId);
+    }
+    if (query.page !== undefined) {
+      searchParams.set('page', String(query.page));
+    }
+    if (query.limit !== undefined) {
+      searchParams.set('limit', String(query.limit));
+    }
+
+    const queryString = searchParams.toString();
+    const path = queryString
+      ? `/api/v1/returns?${queryString}`
+      : '/api/v1/returns';
+
+    const envelope = await this.request<ApiSuccessResponse<ReturnsListResponse>>(
+      path,
+      {
+        method: 'GET',
+        signal,
+      },
+    );
+    return envelope.data;
+  }
+
+  public async getDashboard(
+    signal?: AbortSignal,
+  ): Promise<DashboardSummaryResponse> {
+    const envelope = await this.request<ApiSuccessResponse<DashboardSummaryResponse>>(
+      '/api/v1/dashboard',
+      {
+        method: 'GET',
         signal,
       },
     );

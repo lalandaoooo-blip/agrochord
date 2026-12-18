@@ -78,3 +78,33 @@ export enum SubscriptionStatus {
   CANCELLED = 'CANCELLED',
 }
 
+export enum MarketListingStatus {
+  OPEN = 'OPEN',
+  PARTIALLY_FILLED = 'PARTIALLY_FILLED',
+  FILLED = 'FILLED',
+  CANCELLED = 'CANCELLED',
+}
+
+export enum MarketSellerType {
+  USER = 'USER',
+  AGROCHORD = 'AGROCHORD',
+}
+
+export enum FulfillmentOrderType {
+  PROCESSING = 'PROCESSING',
+  DELIVERY = 'DELIVERY',
+}
+
+export enum FulfillmentOrderStatus {
+  REQUESTED = 'REQUESTED',
+  IN_PROGRESS = 'IN_PROGRESS',
+  READY = 'READY',
+  COMPLETED = 'COMPLETED',
+  CANCELLED = 'CANCELLED',
+}
+
+export enum DeliveryTierType {
+  STANDARD = 'STANDARD',
+  EXPRESS = 'EXPRESS',
+}
+

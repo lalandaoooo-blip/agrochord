@@ -83,6 +83,36 @@ enum HoldingStatus {
   DELIVERED
 }
 
+enum MarketListingStatus {
+  OPEN
+  PARTIALLY_FILLED
+  FILLED
+  CANCELLED
+}
+
+enum MarketSellerType {
+  USER
+  AGROCHORD
+}
+
+enum FulfillmentOrderType {
+  PROCESSING
+  DELIVERY
+}
+
+enum FulfillmentOrderStatus {
+  REQUESTED
+  IN_PROGRESS
+  READY
+  COMPLETED
+  CANCELLED
+}
+
+enum DeliveryTierType {
+  STANDARD
+  EXPRESS
+}
+
 model User {
   id                String             @id @default(cuid())
   name              String
@@ -99,10 +129,15 @@ model User {
   updatedAt         DateTime           @updatedAt
   sessions          Session[]
   accounts          Account[]
-  wallet            Wallet?
-  bankAccounts      BankAccount[]
-  landSubscriptions LandSubscription[]
-  holdings          AssetHolding[]
+  wallet               Wallet?
+  bankAccounts         BankAccount[]
+  landSubscriptions    LandSubscription[]
+  holdings             AssetHolding[]
+  marketListings       MarketListing[]
+  buyerMarketTrades    MarketTrade[]        @relation("MarketTradeBuyer")
+  sellerMarketTrades   MarketTrade[]        @relation("MarketTradeSeller")
+  fulfillmentOrders    FulfillmentOrder[]
+  yieldPayouts         YieldPayout[]
 }
 
 model Session {
@@ -283,6 +318,7 @@ model Asset {
   availableUnits         Int
   isCoreLaunch           Boolean              @default(false)
   isActive               Boolean              @default(true)
+  isInfiniteSupply       Boolean              @default(true)
   earlyExitPolicy        String?
   plantableExamples      String[]             @default([])
   priceCompositionJson   Json?
@@ -292,6 +328,8 @@ model Asset {
   updatedAt              DateTime             @updatedAt
   holdings               AssetHolding[]
   priceSnapshots         AssetPriceSnapshot[]
+  marketListings         MarketListing[]
+  marketTrades           MarketTrade[]
 
   @@index([category, isActive])
 }
@@ -309,22 +347,123 @@ model AssetPriceSnapshot {
 }
 
 model AssetHolding {
-  id                  String            @id @default(cuid())
+  id                  String             @id @default(cuid())
   userId              String
   assetId             String
   landSubscriptionId  String?
   quantity            Int
-  allocatedLandUnits  Int               @default(0)
+  soldQuantity        Int                @default(0)
+  allocatedLandUnits  Int                @default(0)
+  leaseYears          Int?
   purchasePriceKobo   BigInt
   insurancePaidKobo   BigInt
-  status              HoldingStatus     @default(ACTIVE_GROWING)
-  purchasedAt         DateTime          @default(now())
+  purchaseReference   String?            @unique
+  status              HoldingStatus      @default(ACTIVE_GROWING)
+  purchasedAt         DateTime           @default(now())
   estimatedMaturityAt DateTime
-  createdAt           DateTime          @default(now())
-  updatedAt           DateTime          @updatedAt
-  user                User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  asset               Asset             @relation(fields: [assetId], references: [id], onDelete: Restrict)
-  landSubscription    LandSubscription? @relation(fields: [landSubscriptionId], references: [id], onDelete: Restrict)
+  maturedAt           DateTime?
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+  user                User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  asset               Asset              @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  landSubscription    LandSubscription?  @relation(fields: [landSubscriptionId], references: [id], onDelete: Restrict)
+  marketListings      MarketListing[]
+  buyerMarketTrades   MarketTrade[]
+  fulfillmentOrders   FulfillmentOrder[]
+  yieldPayouts        YieldPayout[]
 
   @@index([userId, status])
+}
+
+model MarketListing {
+  id                String              @id @default(cuid())
+  holdingId         String
+  sellerUserId      String
+  assetId           String
+  originalQuantity  Int
+  remainingQuantity Int
+  unitPriceKobo     BigInt
+  channel           String              @default("MARKET")
+  status            MarketListingStatus @default(OPEN)
+  cancelledAt       DateTime?
+  filledAt          DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  holding           AssetHolding        @relation(fields: [holdingId], references: [id], onDelete: Restrict)
+  sellerUser        User                @relation(fields: [sellerUserId], references: [id], onDelete: Restrict)
+  asset             Asset               @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  trades            MarketTrade[]
+
+  @@index([assetId, status, createdAt])
+  @@index([sellerUserId, status])
+  @@index([holdingId, status])
+}
+
+model MarketTrade {
+  id                  String           @id @default(cuid())
+  assetId             String
+  buyerHoldingId      String
+  buyerUserId         String
+  sellerType          MarketSellerType
+  sellerUserId        String?
+  marketListingId     String?
+  quantity            Int
+  unitPriceKobo       BigInt
+  grossAmountKobo     BigInt
+  feeAmountKobo       BigInt
+  sellerNetAmountKobo BigInt
+  reference           String           @unique
+  createdAt           DateTime         @default(now())
+  asset               Asset            @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  buyerHolding        AssetHolding     @relation(fields: [buyerHoldingId], references: [id], onDelete: Restrict)
+  buyerUser           User             @relation("MarketTradeBuyer", fields: [buyerUserId], references: [id], onDelete: Restrict)
+  sellerUser          User?            @relation("MarketTradeSeller", fields: [sellerUserId], references: [id], onDelete: Restrict)
+  marketListing       MarketListing?   @relation(fields: [marketListingId], references: [id], onDelete: Restrict)
+
+  @@index([assetId, createdAt])
+  @@index([buyerUserId, createdAt])
+  @@index([sellerUserId, createdAt])
+}
+
+model FulfillmentOrder {
+  id              String                 @id @default(cuid())
+  holdingId       String
+  userId          String
+  type            FulfillmentOrderType
+  status          FulfillmentOrderStatus @default(REQUESTED)
+  optionId        String?
+  optionLabel     String?
+  deliveryTier    DeliveryTierType?
+  recipientName   String?
+  recipientPhone  String?
+  deliveryAddress String?
+  deliveryState   String?
+  feePaidKobo     BigInt
+  reference       String                 @unique
+  notes           String?
+  timelineJson    Json?
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+  holding         AssetHolding           @relation(fields: [holdingId], references: [id], onDelete: Restrict)
+  user            User                   @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([holdingId, createdAt])
+  @@index([userId, status])
+}
+
+model YieldPayout {
+  id          String       @id @default(cuid())
+  holdingId   String
+  userId      String
+  amountKobo  BigInt
+  cycleIndex  Int          @default(1)
+  reference   String       @unique
+  description String?
+  paidAt      DateTime     @default(now())
+  createdAt   DateTime     @default(now())
+  holding     AssetHolding @relation(fields: [holdingId], references: [id], onDelete: Restrict)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([holdingId, cycleIndex])
+  @@index([userId, paidAt])
 }
