@@ -113,6 +113,48 @@ enum DeliveryTierType {
   EXPRESS
 }
 
+enum ShopCatalogCategory {
+  EGGS
+  MEAT
+  GRAINS
+  OILS
+}
+
+enum ShopOriginType {
+  HARVEST
+  PROCESSED
+  OTHER
+}
+
+enum ShopFulfillmentMode {
+  AGROCHORD
+  PICKUP
+}
+
+enum ShopProductStatus {
+  ACTIVE
+  PAUSED
+  SOLD_OUT
+}
+
+enum ShopShippingTier {
+  STANDARD
+  EXPRESS
+}
+
+enum ShopCheckoutMethod {
+  WALLET
+  CARD_TRANSFER
+}
+
+enum ShopOrderLifecycleStatus {
+  PLACED
+  PACKED
+  IN_TRANSIT
+  DELIVERED
+  CANCELLED
+}
+
 model User {
   id                String             @id @default(cuid())
   name              String
@@ -138,6 +180,9 @@ model User {
   sellerMarketTrades   MarketTrade[]        @relation("MarketTradeSeller")
   fulfillmentOrders    FulfillmentOrder[]
   yieldPayouts         YieldPayout[]
+  shopProducts         ShopProduct[]
+  shopOrders           ShopOrder[]          @relation("ShopOrderBuyer")
+  sellerShopOrderItems ShopOrderItem[]      @relation("ShopOrderItemSeller")
 }
 
 model Session {
@@ -371,6 +416,7 @@ model AssetHolding {
   buyerMarketTrades   MarketTrade[]
   fulfillmentOrders   FulfillmentOrder[]
   yieldPayouts        YieldPayout[]
+  shopProducts        ShopProduct[]
 
   @@index([userId, status])
 }
@@ -466,4 +512,91 @@ model YieldPayout {
 
   @@index([holdingId, cycleIndex])
   @@index([userId, paidAt])
+}
+
+model ShopProduct {
+  id                   String              @id @default(cuid())
+  slug                 String              @unique
+  sellerUserId         String?
+  holdingId            String?
+  name                 String
+  packLabel            String
+  category             ShopCatalogCategory
+  origin               ShopOriginType      @default(HARVEST)
+  sourceLabel          String
+  priceKobo            BigInt
+  stockCount           Int
+  deliveryMode         ShopFulfillmentMode @default(AGROCHORD)
+  status               ShopProductStatus   @default(ACTIVE)
+  imageKey             String
+  galleryImageKeys     String[]            @default([])
+  sellerName           String
+  sellerLocation       String
+  sellerFarmName       String
+  sellerVerifiedLabel  String
+  sellerRating         String              @default("4.8")
+  sellerPhoneDisplay   String
+  sellerAvatarImageKey String
+  harvestedLabel       String              @default("today")
+  packedLabel          String              @default("today")
+  batchId              String
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+  sellerUser           User?               @relation(fields: [sellerUserId], references: [id], onDelete: SetNull)
+  holding              AssetHolding?       @relation(fields: [holdingId], references: [id], onDelete: SetNull)
+  orderItems           ShopOrderItem[]
+
+  @@index([category, status])
+  @@index([sellerUserId, status])
+}
+
+model ShopOrder {
+  id                   String                   @id @default(cuid())
+  referenceCode        String                   @unique
+  idempotencyReference String?                  @unique
+  buyerUserId          String
+  subtotalKobo         BigInt
+  deliveryFeeKobo      BigInt
+  totalKobo            BigInt
+  deliveryOption       ShopShippingTier
+  paymentMethod        ShopCheckoutMethod       @default(WALLET)
+  status               ShopOrderLifecycleStatus @default(PLACED)
+  deliveryStreet       String
+  deliveryRegion       String
+  recipientPhone       String?
+  notes                String?
+  escrowSettledAt      DateTime?
+  packedAt             DateTime?
+  dispatchedAt         DateTime?
+  deliveredAt          DateTime?
+  cancelledAt          DateTime?
+  createdAt            DateTime                 @default(now())
+  updatedAt            DateTime                 @updatedAt
+  buyerUser            User                     @relation("ShopOrderBuyer", fields: [buyerUserId], references: [id], onDelete: Restrict)
+  items                ShopOrderItem[]
+
+  @@index([buyerUserId, createdAt])
+  @@index([status, createdAt])
+}
+
+model ShopOrderItem {
+  id              String      @id @default(cuid())
+  orderId         String
+  productId       String
+  sellerUserId    String?
+  productName     String
+  packLabel       String
+  imageKey        String
+  quantity        Int
+  unitPriceKobo   BigInt
+  lineTotalKobo   BigInt
+  platformFeeKobo BigInt
+  sellerNetKobo   BigInt
+  createdAt       DateTime    @default(now())
+  order           ShopOrder   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product         ShopProduct @relation(fields: [productId], references: [id], onDelete: Restrict)
+  sellerUser      User?       @relation("ShopOrderItemSeller", fields: [sellerUserId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([sellerUserId, createdAt])
 }

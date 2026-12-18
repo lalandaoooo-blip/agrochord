@@ -13,6 +13,7 @@ import { DatabaseModule } from './database/database.module';
 import { HealthModule } from './health/health.module';
 import { HoldingsModule } from './holdings/holdings.module';
 import { LandModule } from './land/land.module';
+import { ShopModule } from './shop/shop.module';
 import { UsersModule } from './users/users.module';
 import { WalletModule } from './wallet/wallet.module';
 
@@ -42,6 +43,7 @@ import { WalletModule } from './wallet/wallet.module';
     LandModule,
     HoldingsModule,
     DashboardModule,
+    ShopModule,
   ],
   providers: [
     {

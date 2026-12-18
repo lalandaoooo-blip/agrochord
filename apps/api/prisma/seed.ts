@@ -993,13 +993,19 @@ async function runSeed(): Promise<void> {
     }
   }
 
-  const [systemWalletCount, landPlanCount, assetCount, snapshotCount] =
-    await Promise.all([
-      prisma.wallet.count({ where: { type: WalletType.SYSTEM } }),
-      prisma.landPlan.count(),
-      prisma.asset.count(),
-      prisma.assetPriceSnapshot.count(),
-    ]);
+  const [
+    systemWalletCount,
+    landPlanCount,
+    assetCount,
+    snapshotCount,
+    shopProductCount,
+  ] = await Promise.all([
+    prisma.wallet.count({ where: { type: WalletType.SYSTEM } }),
+    prisma.landPlan.count(),
+    prisma.asset.count(),
+    prisma.assetPriceSnapshot.count(),
+    prisma.shopProduct.count(),
+  ]);
 
   console.log(
     JSON.stringify({
@@ -1007,6 +1013,7 @@ async function runSeed(): Promise<void> {
       landPlans: landPlanCount,
       assets: assetCount,
       priceSnapshots: snapshotCount,
+      shopProducts: shopProductCount,
     }),
   );
 }

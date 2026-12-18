@@ -108,3 +108,45 @@ export enum DeliveryTierType {
   EXPRESS = 'EXPRESS',
 }
 
+export enum ShopCatalogCategory {
+  EGGS = 'EGGS',
+  MEAT = 'MEAT',
+  GRAINS = 'GRAINS',
+  OILS = 'OILS',
+}
+
+export enum ShopOriginType {
+  HARVEST = 'HARVEST',
+  PROCESSED = 'PROCESSED',
+  OTHER = 'OTHER',
+}
+
+export enum ShopFulfillmentMode {
+  AGROCHORD = 'AGROCHORD',
+  PICKUP = 'PICKUP',
+}
+
+export enum ShopProductStatus {
+  ACTIVE = 'ACTIVE',
+  PAUSED = 'PAUSED',
+  SOLD_OUT = 'SOLD_OUT',
+}
+
+export enum ShopShippingTier {
+  STANDARD = 'STANDARD',
+  EXPRESS = 'EXPRESS',
+}
+
+export enum ShopCheckoutMethod {
+  WALLET = 'WALLET',
+  CARD_TRANSFER = 'CARD_TRANSFER',
+}
+
+export enum ShopOrderLifecycleStatus {
+  PLACED = 'PLACED',
+  PACKED = 'PACKED',
+  IN_TRANSIT = 'IN_TRANSIT',
+  DELIVERED = 'DELIVERED',
+  CANCELLED = 'CANCELLED',
+}
+

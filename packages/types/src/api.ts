@@ -11,6 +11,13 @@ import type {
   LedgerTransactionStatus,
   MarketListingStatus,
   MarketSellerType,
+  ShopCatalogCategory,
+  ShopCheckoutMethod,
+  ShopFulfillmentMode,
+  ShopOrderLifecycleStatus,
+  ShopOriginType,
+  ShopProductStatus,
+  ShopShippingTier,
   SubscriptionStatus,
   UserRole,
 } from './enums';
@@ -584,4 +591,196 @@ export interface DashboardSummaryResponse {
   recentHoldings: DashboardHoldingHighlight[];
   recentTransactions: WalletLedgerTransactionItem[];
   recentYieldPayouts: YieldPayoutItem[];
+}
+
+export interface ShopProductSellerSummary {
+  userId: string | null;
+  name: string;
+  location: string;
+  farmName: string;
+  verifiedLabel: string;
+  rating: string;
+  phoneDisplay: string;
+  avatarImageKey: string;
+}
+
+export interface ShopProductTraceability {
+  harvestedLabel: string;
+  packedLabel: string;
+  batchId: string;
+}
+
+export interface ShopCatalogProductItem {
+  id: string;
+  slug: string;
+  sellerUserId: string | null;
+  holdingId: string | null;
+  name: string;
+  packLabel: string;
+  category: ShopCatalogCategory;
+  origin: ShopOriginType;
+  sourceLabel: string;
+  priceKobo: KoboAmount;
+  stockCount: number;
+  deliveryMode: ShopFulfillmentMode;
+  status: ShopProductStatus;
+  imageKey: string;
+  galleryImageKeys: string[];
+  isUserListing: boolean;
+  seller: ShopProductSellerSummary;
+  traceability: ShopProductTraceability;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ShopProductsSortOption =
+  | 'featured'
+  | 'price_asc'
+  | 'price_desc'
+  | 'newest';
+
+export interface ShopProductsListQuery {
+  category?: ShopCatalogCategory;
+  origin?: ShopOriginType;
+  sellerUserId?: string;
+  search?: string;
+  includeSoldOut?: boolean;
+  sort?: ShopProductsSortOption;
+  page?: number;
+  limit?: number;
+}
+
+export interface ShopProductsListResponse
+  extends PaginatedResponse<ShopCatalogProductItem> {}
+
+export interface CreateShopListingPayload {
+  name: string;
+  packLabel: string;
+  category: ShopCatalogCategory;
+  origin?: ShopOriginType;
+  priceKobo: KoboAmount;
+  stockCount: number;
+  deliveryMode?: ShopFulfillmentMode;
+  imageKeys?: string[];
+  holdingId?: string;
+  farmName?: string;
+  location?: string;
+}
+
+export interface UpdateShopListingPayload {
+  name?: string;
+  packLabel?: string;
+  priceKobo?: KoboAmount;
+  stockCount?: number;
+  deliveryMode?: ShopFulfillmentMode;
+  status?: ShopProductStatus;
+}
+
+export interface SellerShopListingItem extends ShopCatalogProductItem {
+  ordersWaiting: number;
+}
+
+export interface CreateShopOrderItemPayload {
+  productId: string;
+  quantity: number;
+}
+
+export interface CreateShopOrderPayload {
+  items: CreateShopOrderItemPayload[];
+  deliveryOption: ShopShippingTier;
+  paymentMethod?: ShopCheckoutMethod;
+  deliveryStreet: string;
+  deliveryRegion: string;
+  recipientPhone?: string;
+  notes?: string;
+  idempotencyKey?: string;
+}
+
+export interface ShopOrderLineItem {
+  id: string;
+  productId: string;
+  sellerUserId: string | null;
+  productName: string;
+  packLabel: string;
+  imageKey: string;
+  quantity: number;
+  unitPriceKobo: KoboAmount;
+  lineTotalKobo: KoboAmount;
+  platformFeeKobo: KoboAmount;
+  sellerNetKobo: KoboAmount;
+}
+
+export interface ShopOrderTrackingStage {
+  status: ShopOrderLifecycleStatus;
+  title: string;
+  subtitle: string;
+  completed: boolean;
+  timestamp: string | null;
+}
+
+export interface ShopOrderRecord {
+  id: string;
+  referenceCode: string;
+  buyerUserId: string;
+  subtotalKobo: KoboAmount;
+  deliveryFeeKobo: KoboAmount;
+  totalKobo: KoboAmount;
+  deliveryOption: ShopShippingTier;
+  paymentMethod: ShopCheckoutMethod;
+  status: ShopOrderLifecycleStatus;
+  deliveryStreet: string;
+  deliveryRegion: string;
+  recipientPhone: string | null;
+  notes: string | null;
+  escrowSettledAt: string | null;
+  packedAt: string | null;
+  dispatchedAt: string | null;
+  deliveredAt: string | null;
+  cancelledAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  items: ShopOrderLineItem[];
+  stages: ShopOrderTrackingStage[];
+}
+
+export interface ShopOrdersListQuery {
+  status?: ShopOrderLifecycleStatus;
+  page?: number;
+  limit?: number;
+}
+
+export interface ShopOrdersListResponse
+  extends PaginatedResponse<ShopOrderRecord> {}
+
+export interface SellerShopOrderItem {
+  orderId: string;
+  referenceCode: string;
+  status: ShopOrderLifecycleStatus;
+  deliveryOption: ShopShippingTier;
+  deliveryStreet: string;
+  deliveryRegion: string;
+  recipientPhone: string | null;
+  escrowSettledAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  sellerGrossKobo: KoboAmount;
+  sellerFeeKobo: KoboAmount;
+  sellerNetKobo: KoboAmount;
+  items: ShopOrderLineItem[];
+}
+
+export interface UpdateShopOrderStatusPayload {
+  status: ShopOrderLifecycleStatus;
+}
+
+export interface PlaceShopOrderResult {
+  order: ShopOrderRecord;
+  transactionReference: string;
+  walletAvailableBalanceKobo: KoboAmount;
+}
+
+export interface ShopOrderMutationResult {
+  order: ShopOrderRecord;
+  settlementOrRefundReference: string | null;
+  walletAvailableBalanceKobo: KoboAmount;
 }

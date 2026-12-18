@@ -8,6 +8,8 @@ import type {
   ChangeLandPlanPayload,
   CreateBankAccountPayload,
   CreateLandSubscriptionPayload,
+  CreateShopListingPayload,
+  CreateShopOrderPayload,
   CurrentUserProfile,
   DashboardSummaryResponse,
   DeleteCurrentUserAccountPayload,
@@ -25,16 +27,28 @@ import type {
   MyLandSubscriptionsResponse,
   NigerianBankOption,
   PaginatedResponse,
+  PlaceShopOrderResult,
   ProcessHoldingPayload,
   PurchaseAssetPayload,
   PurchaseHoldingResult,
   RenewLandSubscriptionPayload,
   ReturnsListResponse,
   SavedBankAccountItem,
+  SellerShopListingItem,
+  SellerShopOrderItem,
   SellHoldingPayload,
   SellHoldingResult,
+  ShopCatalogProductItem,
+  ShopOrderMutationResult,
+  ShopOrderRecord,
+  ShopOrdersListQuery,
+  ShopOrdersListResponse,
+  ShopProductsListQuery,
+  ShopProductsListResponse,
   UpdateCurrentUserProfilePayload,
   UpdateLandSubscriptionPayload,
+  UpdateShopListingPayload,
+  UpdateShopOrderStatusPayload,
   WalletLedgerTransactionItem,
   WalletSummaryResponse,
   WalletTransactionsQuery,
@@ -644,6 +658,241 @@ export class AgrochordApiClient {
       '/api/v1/dashboard',
       {
         method: 'GET',
+        signal,
+      },
+    );
+    return envelope.data;
+  }
+
+  public async listShopProducts(
+    query: ShopProductsListQuery = {},
+    signal?: AbortSignal,
+  ): Promise<ShopProductsListResponse> {
+    const searchParams = new URLSearchParams();
+    if (query.category) {
+      searchParams.set('category', query.category);
+    }
+    if (query.origin) {
+      searchParams.set('origin', query.origin);
+    }
+    if (query.sellerUserId) {
+      searchParams.set('sellerUserId', query.sellerUserId);
+    }
+    if (query.search) {
+      searchParams.set('search', query.search);
+    }
+    if (query.includeSoldOut !== undefined) {
+      searchParams.set('includeSoldOut', String(query.includeSoldOut));
+    }
+    if (query.sort) {
+      searchParams.set('sort', query.sort);
+    }
+    if (query.page !== undefined) {
+      searchParams.set('page', String(query.page));
+    }
+    if (query.limit !== undefined) {
+      searchParams.set('limit', String(query.limit));
+    }
+
+    const queryString = searchParams.toString();
+    const path = queryString
+      ? `/api/v1/shop/products?${queryString}`
+      : '/api/v1/shop/products';
+
+    const envelope = await this.request<ApiSuccessResponse<ShopProductsListResponse>>(
+      path,
+      {
+        method: 'GET',
+        signal,
+      },
+    );
+    return envelope.data;
+  }
+
+  public async getShopProduct(
+    idOrSlug: string,
+    signal?: AbortSignal,
+  ): Promise<ShopCatalogProductItem> {
+    const envelope = await this.request<ApiSuccessResponse<ShopCatalogProductItem>>(
+      `/api/v1/shop/products/${encodeURIComponent(idOrSlug)}`,
+      {
+        method: 'GET',
+        signal,
+      },
+    );
+    return envelope.data;
+  }
+
+  public async listMyShopListings(
+    signal?: AbortSignal,
+  ): Promise<SellerShopListingItem[]> {
+    const envelope = await this.request<ApiSuccessResponse<SellerShopListingItem[]>>(
+      '/api/v1/shop/seller/listings',
+      {
+        method: 'GET',
+        signal,
+      },
+    );
+    return envelope.data;
+  }
+
+  public async createShopListing(
+    payload: CreateShopListingPayload,
+    signal?: AbortSignal,
+  ): Promise<SellerShopListingItem> {
+    const envelope = await this.request<ApiSuccessResponse<SellerShopListingItem>>(
+      '/api/v1/shop/seller/listings',
+      {
+        method: 'POST',
+        body: payload,
+        signal,
+      },
+    );
+    return envelope.data;
+  }
+
+  public async updateShopListing(
+    listingId: string,
+    payload: UpdateShopListingPayload,
+    signal?: AbortSignal,
+  ): Promise<SellerShopListingItem> {
+    const envelope = await this.request<ApiSuccessResponse<SellerShopListingItem>>(
+      `/api/v1/shop/seller/listings/${encodeURIComponent(listingId)}`,
+      {
+        method: 'PATCH',
+        body: payload,
+        signal,
+      },
+    );
+    return envelope.data;
+  }
+
+  public async listMyShopSellerOrders(
+    query: ShopOrdersListQuery = {},
+    signal?: AbortSignal,
+  ): Promise<PaginatedResponse<SellerShopOrderItem>> {
+    const searchParams = new URLSearchParams();
+    if (query.status) {
+      searchParams.set('status', query.status);
+    }
+    if (query.page !== undefined) {
+      searchParams.set('page', String(query.page));
+    }
+    if (query.limit !== undefined) {
+      searchParams.set('limit', String(query.limit));
+    }
+
+    const queryString = searchParams.toString();
+    const path = queryString
+      ? `/api/v1/shop/seller/orders?${queryString}`
+      : '/api/v1/shop/seller/orders';
+
+    const envelope = await this.request<
+      ApiSuccessResponse<PaginatedResponse<SellerShopOrderItem>>
+    >(path, {
+      method: 'GET',
+      signal,
+    });
+    return envelope.data;
+  }
+
+  public async placeShopOrder(
+    payload: CreateShopOrderPayload,
+    signal?: AbortSignal,
+  ): Promise<PlaceShopOrderResult> {
+    const envelope = await this.request<ApiSuccessResponse<PlaceShopOrderResult>>(
+      '/api/v1/shop/orders',
+      {
+        method: 'POST',
+        body: payload,
+        signal,
+      },
+    );
+    return envelope.data;
+  }
+
+  public async listMyShopOrders(
+    query: ShopOrdersListQuery = {},
+    signal?: AbortSignal,
+  ): Promise<ShopOrdersListResponse> {
+    const searchParams = new URLSearchParams();
+    if (query.status) {
+      searchParams.set('status', query.status);
+    }
+    if (query.page !== undefined) {
+      searchParams.set('page', String(query.page));
+    }
+    if (query.limit !== undefined) {
+      searchParams.set('limit', String(query.limit));
+    }
+
+    const queryString = searchParams.toString();
+    const path = queryString
+      ? `/api/v1/shop/orders?${queryString}`
+      : '/api/v1/shop/orders';
+
+    const envelope = await this.request<ApiSuccessResponse<ShopOrdersListResponse>>(
+      path,
+      {
+        method: 'GET',
+        signal,
+      },
+    );
+    return envelope.data;
+  }
+
+  public async getShopOrderDetail(
+    orderId: string,
+    signal?: AbortSignal,
+  ): Promise<ShopOrderRecord> {
+    const envelope = await this.request<ApiSuccessResponse<ShopOrderRecord>>(
+      `/api/v1/shop/orders/${encodeURIComponent(orderId)}`,
+      {
+        method: 'GET',
+        signal,
+      },
+    );
+    return envelope.data;
+  }
+
+  public async confirmShopOrderDelivery(
+    orderId: string,
+    signal?: AbortSignal,
+  ): Promise<ShopOrderMutationResult> {
+    const envelope = await this.request<ApiSuccessResponse<ShopOrderMutationResult>>(
+      `/api/v1/shop/orders/${encodeURIComponent(orderId)}/confirm-delivery`,
+      {
+        method: 'POST',
+        signal,
+      },
+    );
+    return envelope.data;
+  }
+
+  public async cancelShopOrder(
+    orderId: string,
+    signal?: AbortSignal,
+  ): Promise<ShopOrderMutationResult> {
+    const envelope = await this.request<ApiSuccessResponse<ShopOrderMutationResult>>(
+      `/api/v1/shop/orders/${encodeURIComponent(orderId)}/cancel`,
+      {
+        method: 'POST',
+        signal,
+      },
+    );
+    return envelope.data;
+  }
+
+  public async updateShopOrderStatus(
+    orderId: string,
+    payload: UpdateShopOrderStatusPayload,
+    signal?: AbortSignal,
+  ): Promise<ShopOrderMutationResult> {
+    const envelope = await this.request<ApiSuccessResponse<ShopOrderMutationResult>>(
+      `/api/v1/shop/orders/${encodeURIComponent(orderId)}/status`,
+      {
+        method: 'PATCH',
+        body: payload,
         signal,
       },
     );

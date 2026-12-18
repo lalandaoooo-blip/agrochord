@@ -151,9 +151,47 @@ export class WalletService {
     private readonly configService: ConfigService<ValidatedEnv, true>,
   ) {}
 
+  private async ensureDevStarterBalance(userId: string): Promise<void> {
+    if (
+      this.configService.get('NODE_ENV', { infer: true }) === 'production' ||
+      process.env.DISABLE_DEV_STARTER_BALANCE === 'true'
+    ) {
+      return;
+    }
+
+    const starterReference = `DEV-STARTER-${userId}`;
+    const existingStarterTx =
+      await this.prismaService.ledgerTransaction.findUnique({
+        where: { reference: starterReference },
+        select: { id: true },
+      });
+
+    if (existingStarterTx) {
+      return;
+    }
+
+    const starterAmountKobo = 100_000_000n;
+    await this.ledgerService.creditUserWallet({
+      userId,
+      systemAccountCode: SYSTEM_ACCOUNT_CODES.DEPOSITS,
+      amountKobo: starterAmountKobo,
+      grossAmountKobo: starterAmountKobo,
+      feeKobo: 0n,
+      reference: starterReference,
+      kind: WalletTransactionKind.TOP_UP,
+      title: 'Test Starter Balance',
+      description: 'Temporary ₦1,000,000 balance for app testing',
+      iconKind: 'top_up',
+      breakdownRows: [
+        { label: 'Test Credit', value: '₦1,000,000', tone: 'success' },
+      ],
+    });
+  }
+
   public async getWalletSummary(
     userId: string,
   ): Promise<WalletSummaryResponse> {
+    await this.ensureDevStarterBalance(userId);
     const wallet = await this.ledgerService.ensureUserWallet(userId);
     const transactionCount = await this.prismaService.ledgerEntry.count({
       where: { walletId: wallet.id },
