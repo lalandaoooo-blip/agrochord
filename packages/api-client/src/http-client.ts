@@ -1,11 +1,29 @@
 import type {
   ApiErrorResponse,
   ApiSuccessResponse,
+  AssetsListQuery,
+  AssetsListResponse,
+  CatalogAssetDetail,
+  ChangeLandPlanPayload,
+  CreateBankAccountPayload,
+  CreateLandSubscriptionPayload,
   CurrentUserProfile,
   DeleteCurrentUserAccountPayload,
   DeleteCurrentUserAccountResult,
   HealthCheckResponse,
+  LandPlanItem,
+  LandSubscriptionItem,
+  LandSubscriptionMutationResult,
+  MyLandSubscriptionsResponse,
+  NigerianBankOption,
+  PaginatedResponse,
+  RenewLandSubscriptionPayload,
+  SavedBankAccountItem,
   UpdateCurrentUserProfilePayload,
+  UpdateLandSubscriptionPayload,
+  WalletLedgerTransactionItem,
+  WalletSummaryResponse,
+  WalletTransactionsQuery,
 } from '@agrochord/types';
 
 export interface ApiClientConfig {
@@ -42,6 +60,19 @@ export class ApiClientError extends Error {
     this.code = params.code;
     this.details = params.details;
   }
+}
+
+function buildQueryString(
+  parameters: Record<string, string | number | boolean | undefined>,
+): string {
+  const searchParams = new URLSearchParams();
+  for (const [paramKey, paramValue] of Object.entries(parameters)) {
+    if (paramValue !== undefined && paramValue !== '') {
+      searchParams.set(paramKey, String(paramValue));
+    }
+  }
+  const encoded = searchParams.toString();
+  return encoded.length > 0 ? `?${encoded}` : '';
 }
 
 function isErrorPayload(payload: unknown): payload is ApiErrorResponse {
@@ -197,6 +228,215 @@ export class AgrochordApiClient {
           signal,
         },
       );
+    return envelope.data;
+  }
+
+  public async getWalletSummary(
+    signal?: AbortSignal,
+  ): Promise<WalletSummaryResponse> {
+    const envelope = await this.request<ApiSuccessResponse<WalletSummaryResponse>>(
+      '/api/v1/wallet',
+      { signal },
+    );
+    return envelope.data;
+  }
+
+  public async getWalletTransactions(
+    query: WalletTransactionsQuery = {},
+    signal?: AbortSignal,
+  ): Promise<PaginatedResponse<WalletLedgerTransactionItem>> {
+    const queryString = buildQueryString({
+      direction: query.direction,
+      status: query.status,
+      kind: query.kind,
+      search: query.search,
+      page: query.page,
+      limit: query.limit,
+    });
+    const envelope = await this.request<
+      ApiSuccessResponse<PaginatedResponse<WalletLedgerTransactionItem>>
+    >(`/api/v1/wallet/transactions${queryString}`, { signal });
+    return envelope.data;
+  }
+
+  public async getWalletTransactionById(
+    transactionId: string,
+    signal?: AbortSignal,
+  ): Promise<WalletLedgerTransactionItem> {
+    const envelope = await this.request<
+      ApiSuccessResponse<WalletLedgerTransactionItem>
+    >(`/api/v1/wallet/transactions/${encodeURIComponent(transactionId)}`, {
+      signal,
+    });
+    return envelope.data;
+  }
+
+  public async getSupportedBanks(
+    signal?: AbortSignal,
+  ): Promise<NigerianBankOption[]> {
+    const envelope = await this.request<ApiSuccessResponse<NigerianBankOption[]>>(
+      '/api/v1/wallet/banks',
+      { signal },
+    );
+    return envelope.data;
+  }
+
+  public async getBankAccounts(
+    signal?: AbortSignal,
+  ): Promise<SavedBankAccountItem[]> {
+    const envelope = await this.request<ApiSuccessResponse<SavedBankAccountItem[]>>(
+      '/api/v1/wallet/bank-accounts',
+      { signal },
+    );
+    return envelope.data;
+  }
+
+  public async createBankAccount(
+    payload: CreateBankAccountPayload,
+    signal?: AbortSignal,
+  ): Promise<SavedBankAccountItem> {
+    const envelope = await this.request<ApiSuccessResponse<SavedBankAccountItem>>(
+      '/api/v1/wallet/bank-accounts',
+      {
+        method: 'POST',
+        body: payload,
+        signal,
+      },
+    );
+    return envelope.data;
+  }
+
+  public async setDefaultBankAccount(
+    bankAccountId: string,
+    signal?: AbortSignal,
+  ): Promise<SavedBankAccountItem> {
+    const envelope = await this.request<ApiSuccessResponse<SavedBankAccountItem>>(
+      `/api/v1/wallet/bank-accounts/${encodeURIComponent(bankAccountId)}/default`,
+      {
+        method: 'PATCH',
+        signal,
+      },
+    );
+    return envelope.data;
+  }
+
+  public async deleteBankAccount(
+    bankAccountId: string,
+    signal?: AbortSignal,
+  ): Promise<{ deleted: boolean }> {
+    const envelope = await this.request<ApiSuccessResponse<{ deleted: boolean }>>(
+      `/api/v1/wallet/bank-accounts/${encodeURIComponent(bankAccountId)}`,
+      {
+        method: 'DELETE',
+        signal,
+      },
+    );
+    return envelope.data;
+  }
+
+  public async getAssets(
+    query: AssetsListQuery = {},
+    signal?: AbortSignal,
+  ): Promise<AssetsListResponse> {
+    const queryString = buildQueryString({
+      category: query.category,
+      subcategory: query.subcategory,
+      riskLevel: query.riskLevel,
+      search: query.search,
+      coreOnly: query.coreOnly,
+      sort: query.sort,
+      page: query.page,
+      limit: query.limit,
+    });
+    const envelope = await this.request<ApiSuccessResponse<AssetsListResponse>>(
+      `/api/v1/assets${queryString}`,
+      { signal },
+    );
+    return envelope.data;
+  }
+
+  public async getAssetDetail(
+    slugOrId: string,
+    signal?: AbortSignal,
+  ): Promise<CatalogAssetDetail> {
+    const envelope = await this.request<ApiSuccessResponse<CatalogAssetDetail>>(
+      `/api/v1/assets/${encodeURIComponent(slugOrId)}`,
+      { signal },
+    );
+    return envelope.data;
+  }
+
+  public async getLandPlans(signal?: AbortSignal): Promise<LandPlanItem[]> {
+    const envelope = await this.request<ApiSuccessResponse<LandPlanItem[]>>(
+      '/api/v1/land/plans',
+      { signal },
+    );
+    return envelope.data;
+  }
+
+  public async getMyLandSubscriptions(
+    signal?: AbortSignal,
+  ): Promise<MyLandSubscriptionsResponse> {
+    const envelope = await this.request<
+      ApiSuccessResponse<MyLandSubscriptionsResponse>
+    >('/api/v1/land/subscriptions/me', { signal });
+    return envelope.data;
+  }
+
+  public async subscribeToLandPlan(
+    payload: CreateLandSubscriptionPayload,
+    signal?: AbortSignal,
+  ): Promise<LandSubscriptionMutationResult> {
+    const envelope = await this.request<
+      ApiSuccessResponse<LandSubscriptionMutationResult>
+    >('/api/v1/land/subscriptions', {
+      method: 'POST',
+      body: payload,
+      signal,
+    });
+    return envelope.data;
+  }
+
+  public async changeLandPlan(
+    payload: ChangeLandPlanPayload,
+    signal?: AbortSignal,
+  ): Promise<LandSubscriptionMutationResult> {
+    const envelope = await this.request<
+      ApiSuccessResponse<LandSubscriptionMutationResult>
+    >('/api/v1/land/subscriptions/me/change-plan', {
+      method: 'POST',
+      body: payload,
+      signal,
+    });
+    return envelope.data;
+  }
+
+  public async renewLandSubscription(
+    payload: RenewLandSubscriptionPayload = {},
+    signal?: AbortSignal,
+  ): Promise<LandSubscriptionMutationResult> {
+    const envelope = await this.request<
+      ApiSuccessResponse<LandSubscriptionMutationResult>
+    >('/api/v1/land/subscriptions/me/renew', {
+      method: 'POST',
+      body: payload,
+      signal,
+    });
+    return envelope.data;
+  }
+
+  public async updateLandSubscription(
+    payload: UpdateLandSubscriptionPayload,
+    signal?: AbortSignal,
+  ): Promise<LandSubscriptionItem> {
+    const envelope = await this.request<ApiSuccessResponse<LandSubscriptionItem>>(
+      '/api/v1/land/subscriptions/me',
+      {
+        method: 'PATCH',
+        body: payload,
+        signal,
+      },
+    );
     return envelope.data;
   }
 }

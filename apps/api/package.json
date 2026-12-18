@@ -10,6 +10,7 @@
     "lint": "tsc --noEmit",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
+    "prisma:seed": "ts-node --compiler-options '{\"module\":\"CommonJS\",\"moduleResolution\":\"Node\"}' prisma/seed.ts",
     "prisma:studio": "prisma studio"
   },
   "dependencies": {

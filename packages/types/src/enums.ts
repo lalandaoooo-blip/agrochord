@@ -15,7 +15,40 @@ export enum KycStatus {
 export enum AssetCategory {
   LIVESTOCK = 'LIVESTOCK',
   CROP = 'CROP',
-  SEED = 'SEED',
+  PLANTATION = 'PLANTATION',
+  LAND = 'LAND',
+}
+
+export enum CatalogRiskLevel {
+  LOW = 'LOW',
+  MEDIUM = 'MEDIUM',
+  HIGH = 'HIGH',
+}
+
+export enum WalletAccountType {
+  USER = 'USER',
+  SYSTEM = 'SYSTEM',
+}
+
+export enum LedgerTransactionKind {
+  TOP_UP = 'TOP_UP',
+  WITHDRAWAL = 'WITHDRAWAL',
+  LAND_SUBSCRIPTION = 'LAND_SUBSCRIPTION',
+  LAND_RENEWAL = 'LAND_RENEWAL',
+  LAND_UPGRADE = 'LAND_UPGRADE',
+  ASSET_PURCHASE = 'ASSET_PURCHASE',
+  ASSET_SALE = 'ASSET_SALE',
+  YIELD_PAYOUT = 'YIELD_PAYOUT',
+  SHOP_ORDER = 'SHOP_ORDER',
+  REFUND = 'REFUND',
+  ADJUSTMENT = 'ADJUSTMENT',
+}
+
+export enum LedgerTransactionStatus {
+  PENDING = 'PENDING',
+  SUCCESSFUL = 'SUCCESSFUL',
+  FAILED = 'FAILED',
+  REVERSED = 'REVERSED',
 }
 
 export enum HoldingStatus {
