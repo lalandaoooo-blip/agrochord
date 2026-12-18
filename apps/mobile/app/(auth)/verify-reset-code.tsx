@@ -12,7 +12,11 @@ import { AuthScreenShell } from '@/components/auth/auth-screen-shell';
 import { OtpCodeInput } from '@/components/auth/otp-code-input';
 import { useThemedStyles } from '@/hooks/use-app-theme';
 import { useResendCooldown } from '@/hooks/use-resend-cooldown';
-import { authClient, extractAuthErrorMessage } from '@/services/auth-client';
+import {
+  authClient,
+  classifyRequestError,
+  extractAuthErrorMessage,
+} from '@/services/auth-client';
 
 function createVerifyResetCodeStyles(colors: AgrochordThemeColors) {
   return {
@@ -116,11 +120,14 @@ export default function VerifyResetCodeScreen() {
           otp: parsed.data.otp,
         },
       });
-    } catch {
+    } catch (error: unknown) {
       setBanner({
         tone: 'error',
-        message:
-          'Could not verify your reset code right now. Check your connection and try again.',
+        message: classifyRequestError(
+          error,
+          'verifyResetCode',
+          'Could not verify your reset code right now. Please try again.',
+        ),
       });
     } finally {
       setIsChecking(false);
@@ -157,10 +164,14 @@ export default function VerifyResetCodeScreen() {
         tone: 'success',
         message: `A new 6-digit reset code was sent to ${targetEmail}.`,
       });
-    } catch {
+    } catch (error: unknown) {
       setBanner({
         tone: 'error',
-        message: 'Could not resend code. Check your connection and try again.',
+        message: classifyRequestError(
+          error,
+          'resendResetCode',
+          'Could not resend code. Please try again.',
+        ),
       });
     } finally {
       setIsResending(false);

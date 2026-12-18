@@ -136,7 +136,10 @@ async function revalidateAuthSession(
     setCachedHydrationState({ session: normalized, hasStoredCookie: true });
     await saveStoredAuthSession(normalized);
     return normalized;
-  } catch {
+  } catch (error: unknown) {
+    if (__DEV__) {
+      console.warn('[Agrochord Network] revalidateAuthSession:', error);
+    }
     return resolvePreservedSession(queryClient);
   }
 }

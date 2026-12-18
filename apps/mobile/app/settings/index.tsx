@@ -1,4 +1,3 @@
-import { ApiClientError } from '@agrochord/api-client';
 import {
   AGROCHORD_RADII,
   AGROCHORD_SPACING,
@@ -42,7 +41,7 @@ import { SettingsRow } from '@/components/settings/settings-row';
 import { useAppTheme, useThemedStyles } from '@/hooks/use-app-theme';
 import { clearAuthSession } from '@/hooks/use-auth-session';
 import { agrochordApiClient } from '@/services/api-client';
-import { authClient } from '@/services/auth-client';
+import { authClient, classifyRequestError } from '@/services/auth-client';
 import { useSettingsStore } from '@/stores/use-settings-store';
 
 interface ThemeOptionItem {
@@ -353,11 +352,13 @@ export default function SettingsScreen() {
       setDeleteModalVisible(false);
       router.replace('/(auth)/welcome');
     } catch (error: unknown) {
-      if (error instanceof ApiClientError) {
-        setDeleteError(error.message);
-      } else {
-        setDeleteError('Could not close your account right now. Try again.');
-      }
+      setDeleteError(
+        classifyRequestError(
+          error,
+          'deleteAccount',
+          'Could not close your account right now. Please try again.',
+        ),
+      );
     } finally {
       setIsDeletingAccount(false);
     }

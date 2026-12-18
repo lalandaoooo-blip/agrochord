@@ -13,7 +13,11 @@ import { AuthScreenShell } from '@/components/auth/auth-screen-shell';
 import { AuthSocialButtons } from '@/components/auth/auth-social-buttons';
 import { AuthTextField } from '@/components/auth/auth-text-field';
 import { useAppTheme, useThemedStyles } from '@/hooks/use-app-theme';
-import { authClient, extractAuthErrorMessage } from '@/services/auth-client';
+import {
+  authClient,
+  classifyRequestError,
+  extractAuthErrorMessage,
+} from '@/services/auth-client';
 
 interface SignUpFieldErrors {
   fullName?: string;
@@ -133,9 +137,13 @@ export default function SignUpScreen() {
         pathname: '/(auth)/verify-email',
         params: { email: parsed.data.email },
       });
-    } catch {
+    } catch (error: unknown) {
       setServerError(
-        'Could not reach Agrochord servers. Check your connection and try again.',
+        classifyRequestError(
+          error,
+          'signUp',
+          'Unable to create your account right now. Please try again.',
+        ),
       );
     } finally {
       setIsSubmitting(false);

@@ -20,8 +20,8 @@ import {
 } from '@/hooks/use-auth-session';
 import {
   authClient,
+  classifyRequestError,
   extractAuthErrorMessage,
-  isRequestTimeoutError,
   isUnverifiedEmailError,
 } from '@/services/auth-client';
 
@@ -186,13 +186,12 @@ export default function SignInScreen() {
 
       setServerError('Sign in succeeded, but your session could not be loaded. Try again.');
     } catch (error: unknown) {
-      if (__DEV__) {
-        console.warn('[SignIn] request failed:', error);
-      }
       setServerError(
-        isRequestTimeoutError(error)
-          ? 'The request timed out. Please try again.'
-          : 'Could not reach Agrochord servers. Check your connection and try again.',
+        classifyRequestError(
+          error,
+          'signIn',
+          'Unable to sign in right now. Please try again.',
+        ),
       );
     } finally {
       if (!didStartTransition) {

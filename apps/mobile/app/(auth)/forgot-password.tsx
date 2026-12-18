@@ -12,7 +12,11 @@ import { AuthPrimaryButton } from '@/components/auth/auth-primary-button';
 import { AuthScreenShell } from '@/components/auth/auth-screen-shell';
 import { AuthTextField } from '@/components/auth/auth-text-field';
 import { useAppTheme, useThemedStyles } from '@/hooks/use-app-theme';
-import { authClient, extractAuthErrorMessage } from '@/services/auth-client';
+import {
+  authClient,
+  classifyRequestError,
+  extractAuthErrorMessage,
+} from '@/services/auth-client';
 
 function createForgotPasswordStyles(colors: AgrochordThemeColors) {
   return {
@@ -79,9 +83,13 @@ export default function ForgotPasswordScreen() {
         pathname: '/(auth)/verify-reset-code',
         params: { email: parsed.data.email },
       });
-    } catch {
+    } catch (error: unknown) {
       setServerError(
-        'Could not reach Agrochord servers. Check your connection and try again.',
+        classifyRequestError(
+          error,
+          'forgotPassword',
+          'Could not send reset code right now. Please try again.',
+        ),
       );
     } finally {
       setIsSubmitting(false);

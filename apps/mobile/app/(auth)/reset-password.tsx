@@ -9,7 +9,11 @@ import { AuthScreenShell } from '@/components/auth/auth-screen-shell';
 import { AuthTextField } from '@/components/auth/auth-text-field';
 import { PasswordStrengthChecklist } from '@/components/auth/password-strength-checklist';
 import { useAppTheme } from '@/hooks/use-app-theme';
-import { authClient, extractAuthErrorMessage } from '@/services/auth-client';
+import {
+  authClient,
+  classifyRequestError,
+  extractAuthErrorMessage,
+} from '@/services/auth-client';
 
 interface ResetPasswordErrors {
   password?: string;
@@ -99,9 +103,13 @@ export default function ResetPasswordScreen() {
           email: targetEmail,
         },
       });
-    } catch {
+    } catch (error: unknown) {
       setServerError(
-        'Could not reach Agrochord servers. Check your connection and try again.',
+        classifyRequestError(
+          error,
+          'resetPassword',
+          'Could not reset your password right now. Please try again.',
+        ),
       );
     } finally {
       setIsSubmitting(false);

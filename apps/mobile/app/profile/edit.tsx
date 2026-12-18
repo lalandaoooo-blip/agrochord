@@ -1,4 +1,3 @@
-import { ApiClientError } from '@agrochord/api-client';
 import {
   AGROCHORD_PALETTE,
   AGROCHORD_RADII,
@@ -33,6 +32,7 @@ import {
   useCurrentUser,
 } from '@/hooks/use-current-user';
 import { agrochordApiClient } from '@/services/api-client';
+import { classifyRequestError } from '@/services/auth-client';
 import { useSettingsStore } from '@/stores/use-settings-store';
 
 const AVATAR_TINTS: readonly string[] = [
@@ -297,11 +297,13 @@ export default function EditProfileScreen() {
 
       router.back();
     } catch (error: unknown) {
-      if (error instanceof ApiClientError) {
-        setValidationError(error.message);
-      } else {
-        setValidationError('Could not save your changes. Please try again.');
-      }
+      setValidationError(
+        classifyRequestError(
+          error,
+          'updateProfile',
+          'Could not save your changes. Please try again.',
+        ),
+      );
     } finally {
       setIsSaving(false);
     }

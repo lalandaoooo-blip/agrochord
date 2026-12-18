@@ -133,6 +133,9 @@ export class BetterAuthService {
         minPasswordLength: 8,
         maxPasswordLength: 128,
       },
+      emailVerification: {
+        autoSignInAfterVerification: true,
+      },
       session: {
         expiresIn: 60 * 60 * 24 * 7,
         updateAge: 60 * 60 * 24,

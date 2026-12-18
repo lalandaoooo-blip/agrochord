@@ -37,7 +37,11 @@ import { SettingsHeroBadge } from '@/components/settings/settings-hero-badge';
 import { SettingsRow } from '@/components/settings/settings-row';
 import { useAppTheme, useThemedStyles } from '@/hooks/use-app-theme';
 import { useAuthSession } from '@/hooks/use-auth-session';
-import { authClient, extractAuthErrorMessage } from '@/services/auth-client';
+import {
+  authClient,
+  classifyRequestError,
+  extractAuthErrorMessage,
+} from '@/services/auth-client';
 import { useSettingsStore } from '@/stores/use-settings-store';
 
 type SecurityModalKind = 'password' | 'pin' | 'devices' | null;
@@ -416,9 +420,13 @@ export default function SecurityAndPinScreen() {
       setFeedbackMessage('Login password updated successfully.');
       void queryClient.invalidateQueries({ queryKey: AUTH_SESSIONS_QUERY_KEY });
       closeModal();
-    } catch {
+    } catch (error: unknown) {
       setFormError(
-        'Could not reach Agrochord servers. Check your connection and try again.',
+        classifyRequestError(
+          error,
+          'changePassword',
+          'Could not update your password right now. Please try again.',
+        ),
       );
     } finally {
       setIsUpdatingPassword(false);
@@ -466,8 +474,14 @@ export default function SecurityAndPinScreen() {
       await queryClient.invalidateQueries({
         queryKey: AUTH_SESSIONS_QUERY_KEY,
       });
-    } catch {
-      setDevicesError('Could not remove that device. Try again.');
+    } catch (error: unknown) {
+      setDevicesError(
+        classifyRequestError(
+          error,
+          'revokeSession',
+          'Could not remove that device. Try again.',
+        ),
+      );
     } finally {
       setRevokingToken(null);
     }
@@ -496,8 +510,14 @@ export default function SecurityAndPinScreen() {
         queryKey: AUTH_SESSIONS_QUERY_KEY,
       });
       setFeedbackMessage('Signed out of all other devices.');
-    } catch {
-      setDevicesError('Could not sign out other devices. Try again.');
+    } catch (error: unknown) {
+      setDevicesError(
+        classifyRequestError(
+          error,
+          'revokeOtherSessions',
+          'Could not sign out other devices. Try again.',
+        ),
+      );
     } finally {
       setIsRevokingOthers(false);
     }

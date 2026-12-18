@@ -15,6 +15,7 @@ export interface ApiClientConfig {
     | Promise<Record<string, string | undefined>>
     | Record<string, string | undefined>;
   onUnauthorized?: () => void | Promise<void>;
+  fetchImpl?: typeof fetch;
 }
 
 export interface RequestOptions {
@@ -58,12 +59,14 @@ export class AgrochordApiClient {
     | Promise<Record<string, string | undefined>>
     | Record<string, string | undefined>;
   private readonly onUnauthorized?: () => void | Promise<void>;
+  private readonly fetchImpl: typeof fetch;
 
   public constructor(config: ApiClientConfig) {
     this.baseUrl = config.baseUrl.replace(/\/+$/, '');
     this.getAccessToken = config.getAccessToken;
     this.getHeaders = config.getHeaders;
     this.onUnauthorized = config.onUnauthorized;
+    this.fetchImpl = config.fetchImpl ?? fetch;
   }
 
   public async request<TResponse>(
@@ -100,7 +103,7 @@ export class AgrochordApiClient {
       }
     }
 
-    const response = await fetch(url, {
+    const response = await this.fetchImpl(url, {
       method: options.method ?? 'GET',
       headers,
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,

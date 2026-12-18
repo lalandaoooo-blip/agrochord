@@ -1,5 +1,6 @@
 import { createAgrochordApiClient } from '@agrochord/api-client';
 import { API_BASE_URL, authClient } from '@/services/auth-client';
+import { mobileFetch } from '@/services/network';
 
 export { API_BASE_URL };
 
@@ -18,6 +19,7 @@ export function subscribeUnauthorizedResponse(
 
 export const agrochordApiClient = createAgrochordApiClient({
   baseUrl: API_BASE_URL,
+  fetchImpl: mobileFetch,
   getHeaders: async () => {
     const cookieHeader = await authClient.getCookie();
     return cookieHeader ? { Cookie: cookieHeader } : {};

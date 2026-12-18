@@ -13,12 +13,19 @@ import { AuthScreenShell } from '@/components/auth/auth-screen-shell';
 import { OtpCodeInput } from '@/components/auth/otp-code-input';
 import { useThemedStyles } from '@/hooks/use-app-theme';
 import {
+  AUTH_SESSION_QUERY_KEY,
   clearAuthSession,
   persistAuthSession,
   useAuthSession,
 } from '@/hooks/use-auth-session';
 import { useResendCooldown } from '@/hooks/use-resend-cooldown';
-import { authClient, extractAuthErrorMessage } from '@/services/auth-client';
+import {
+  authClient,
+  classifyRequestError,
+  extractAuthErrorMessage,
+} from '@/services/auth-client';
+
+const FALLBACK_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 function createVerifyEmailStyles(colors: AgrochordThemeColors) {
   return {
@@ -63,7 +70,7 @@ export default function VerifyEmailScreen() {
   const queryClient = useQueryClient();
   const params = useLocalSearchParams<{ email?: string }>();
   const styles = useThemedStyles(createVerifyEmailStyles);
-  const { data: sessionData, refetch: refetchSession } = useAuthSession();
+  const { data: sessionData } = useAuthSession();
 
   const targetEmail = (
     typeof params.email === 'string' && params.email.trim().length > 0
@@ -116,10 +123,25 @@ export default function VerifyEmailScreen() {
 
     let didStartTransition = false;
     try {
-      const response = await authClient.emailOtp.verifyEmail({
-        email: parsed.data.email,
-        otp: parsed.data.otp,
-      });
+      let response: Awaited<
+        ReturnType<typeof authClient.emailOtp.verifyEmail>
+      >;
+      try {
+        response = await authClient.emailOtp.verifyEmail({
+          email: parsed.data.email,
+          otp: parsed.data.otp,
+        });
+      } catch (error: unknown) {
+        setBanner({
+          tone: 'error',
+          message: classifyRequestError(
+            error,
+            'verifyEmail',
+            'Could not verify your code right now. Please try again.',
+          ),
+        });
+        return;
+      }
 
       if (response.error) {
         setBanner({
@@ -132,28 +154,44 @@ export default function VerifyEmailScreen() {
         return;
       }
 
-      const refreshed = await authClient.getSession();
+      const verifiedUser = response.data?.user;
+      const sessionToken =
+        typeof response.data?.token === 'string' ? response.data.token : '';
 
-      if (refreshed.data?.user?.emailVerified) {
-        const persisted = await persistAuthSession(queryClient, refreshed.data);
+      if (verifiedUser && sessionToken.length > 0) {
+        const persisted = await persistAuthSession(queryClient, {
+          user: {
+            ...verifiedUser,
+            emailVerified: true,
+          },
+          session: {
+            id: sessionToken,
+            token: sessionToken,
+            userId: verifiedUser.id,
+            expiresAt: new Date(
+              Date.now() + FALLBACK_SESSION_TTL_MS,
+            ).toISOString(),
+          },
+        }).catch((error: unknown) => {
+          if (__DEV__) {
+            console.warn('[Agrochord Network] persistVerifiedSession:', error);
+          }
+          return null;
+        });
+
         if (persisted) {
           didStartTransition = true;
+          void queryClient.invalidateQueries({
+            queryKey: AUTH_SESSION_QUERY_KEY,
+          });
           return;
         }
       }
-
-      void refetchSession();
 
       didStartTransition = true;
       router.replace({
         pathname: '/(auth)/sign-in',
         params: { email: parsed.data.email },
-      });
-    } catch {
-      setBanner({
-        tone: 'error',
-        message:
-          'Could not verify your code right now. Check your connection and try again.',
       });
     } finally {
       if (!didStartTransition) {
@@ -192,10 +230,14 @@ export default function VerifyEmailScreen() {
         tone: 'success',
         message: `A fresh 6-digit code was sent to ${targetEmail}.`,
       });
-    } catch {
+    } catch (error: unknown) {
       setBanner({
         tone: 'error',
-        message: 'Could not resend code. Check your connection and try again.',
+        message: classifyRequestError(
+          error,
+          'resendVerificationOtp',
+          'Could not resend code. Please try again.',
+        ),
       });
     } finally {
       setIsResending(false);
