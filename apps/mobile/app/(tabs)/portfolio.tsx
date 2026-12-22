@@ -4,7 +4,7 @@ import {
   AGROCHORD_TYPOGRAPHY,
   type AgrochordThemeColors,
 } from '@agrochord/design-tokens';
-import type { PortfolioHolding } from '@agrochord/types';
+import type { PortfolioFilter, PortfolioHolding } from '@agrochord/types';
 import { FlashList } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -13,9 +13,28 @@ import { Pressable, Text, View } from 'react-native';
 import { PortfolioHoldingCard } from '@/components/portfolio/portfolio-holding-card';
 import { PortfolioTopBar } from '@/components/portfolio/portfolio-top-bar';
 import { PortfolioValueCard } from '@/components/shared/portfolio-value-card';
-import { MOCK_ACTIVE_LAND_PLOT } from '@/data/mock-portfolio';
 import { useAppTheme, useThemedStyles } from '@/hooks/use-app-theme';
 import { usePortfolio } from '@/hooks/use-portfolio';
+
+const PORTFOLIO_EMPTY_STATES: Record<
+  PortfolioFilter,
+  { title: string; subtitle: string }
+> = {
+  All: {
+    title: 'No holdings yet',
+    subtitle: 'Assets you buy from the Market will appear here.',
+  },
+  Growing: {
+    title: 'Nothing growing right now',
+    subtitle:
+      'Active crops, livestock, and plantations will show here while they mature.',
+  },
+  Ready: {
+    title: 'Nothing ready yet',
+    subtitle:
+      'Matured assets ready to sell, process, or deliver will appear here.',
+  },
+};
 
 function createPortfolioScreenStyles(colors: AgrochordThemeColors) {
   return {
@@ -130,12 +149,20 @@ export default function PortfolioScreen() {
     selectedFilter,
     setSelectedFilter,
     filteredHoldings,
+    activeLandSubscription,
     unreadNotificationsCount,
     isBalanceHidden,
     toggleBalanceVisibility,
     selectedTimeframe,
     cycleTimeframe,
   } = usePortfolio();
+
+  const totalLandUnits = activeLandSubscription?.totalCapacityUnits ?? 0;
+  const usedLandUnits = activeLandSubscription?.usedCapacityUnits ?? 0;
+  const landUsagePercent =
+    totalLandUnits > 0
+      ? Math.min(100, (usedLandUnits / totalLandUnits) * 100)
+      : 0;
 
   return (
     <View style={screenStyles.screenContainer}>
@@ -186,51 +213,46 @@ export default function PortfolioScreen() {
           <View style={screenStyles.listItemPadding}>
             <View style={screenStyles.emptyCard}>
               <Text style={screenStyles.emptyTitle}>
-                No {selectedFilter.toLowerCase()} holdings
+                {PORTFOLIO_EMPTY_STATES[selectedFilter].title}
               </Text>
               <Text style={screenStyles.emptySubtitle}>
-                Switch filter tabs or explore the Markets tab to add new farm
-                assets.
+                {PORTFOLIO_EMPTY_STATES[selectedFilter].subtitle}
               </Text>
             </View>
           </View>
         }
         ListFooterComponent={
-          <View style={screenStyles.plotFooterWrap}>
-            <Pressable
-              onPress={() => router.push('/land/manage')}
-              style={screenStyles.plotCard}
-            >
-              <View style={screenStyles.plotTopRow}>
-                <Text style={screenStyles.plotTitle}>
-                  My Plot · {MOCK_ACTIVE_LAND_PLOT.planName}
-                </Text>
-                <View style={screenStyles.plotManageLink}>
-                  <Text style={screenStyles.plotManageText}>Manage</Text>
-                  <ArrowRight color={colors.primary} size={14} />
+          activeLandSubscription ? (
+            <View style={screenStyles.plotFooterWrap}>
+              <Pressable
+                onPress={() => router.push('/land/manage')}
+                style={screenStyles.plotCard}
+              >
+                <View style={screenStyles.plotTopRow}>
+                  <Text style={screenStyles.plotTitle}>
+                    {`My Land · ${activeLandSubscription.plan.name}`}
+                  </Text>
+                  <View style={screenStyles.plotManageLink}>
+                    <Text style={screenStyles.plotManageText}>Manage Land</Text>
+                    <ArrowRight color={colors.primary} size={14} />
+                  </View>
                 </View>
-              </View>
-              <Text style={screenStyles.plotSubtitle}>
-                {MOCK_ACTIVE_LAND_PLOT.usedLandUnits} of{' '}
-                {MOCK_ACTIVE_LAND_PLOT.totalLandUnits} land units used
-              </Text>
-              <View style={screenStyles.plotBarTrack}>
-                <View
-                  style={[
-                    screenStyles.plotBarFill,
-                    {
-                      width: `${Math.min(
-                        100,
-                        (MOCK_ACTIVE_LAND_PLOT.usedLandUnits /
-                          MOCK_ACTIVE_LAND_PLOT.totalLandUnits) *
-                          100,
-                      )}%`,
-                    },
-                  ]}
-                />
-              </View>
-            </Pressable>
-          </View>
+                <Text style={screenStyles.plotSubtitle}>
+                  {`${usedLandUnits} of ${totalLandUnits} land units used`}
+                </Text>
+                <View style={screenStyles.plotBarTrack}>
+                  <View
+                    style={[
+                      screenStyles.plotBarFill,
+                      {
+                        width: `${landUsagePercent}%`,
+                      },
+                    ]}
+                  />
+                </View>
+              </Pressable>
+            </View>
+          ) : null
         }
       />
     </View>

@@ -1,14 +1,20 @@
-import type {
-  DeliveryTier,
-  MarketAssetCategory,
-  OrderReceipt,
-  PortfolioHolding,
-  SellMethod,
+import {
+  DeliveryTierType,
+  HoldingStatus,
+  type DeliveryTier,
+  type MarketAssetCategory,
+  type OrderReceipt,
+  type SellMethod,
 } from '@agrochord/types';
-import { useMemo, useState } from 'react';
-import { MOCK_PORTFOLIO_HOLDINGS } from '@/data/mock-portfolio';
+import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useCurrentUser } from '@/hooks/use-current-user';
+import { useHoldingDetail } from '@/hooks/use-holding-detail';
+import { invalidateAgrochordQueries } from '@/hooks/use-live-queries';
+import { agrochordApiClient } from '@/services/api-client';
 import { useOrderReceiptStore } from '@/stores/use-order-receipt-store';
 import { useSettingsStore } from '@/stores/use-settings-store';
+import { useWalletStore } from '@/stores/use-wallet-store';
 
 export interface SellOptionDescriptor {
   method: SellMethod;
@@ -20,26 +26,20 @@ export interface SellOptionDescriptor {
 export const SELL_METHOD_OPTIONS: readonly SellOptionDescriptor[] = [
   {
     method: 'market',
-    title: 'Market price',
-    subtitle: "Sells straight away at today's price",
-    feeBadge: '10% fee',
-  },
-  {
-    method: 'custom',
-    title: 'Custom price',
-    subtitle: 'Set your own price. It waits until a buyer matches it.',
+    title: 'Market pool',
+    subtitle: "List in the shared pool at today's market price",
     feeBadge: '10% fee',
   },
   {
     method: 'bulk',
     title: 'Bulk to businesses',
     subtitle: 'Matched with verified business buyers',
-    feeBadge: '8% fee',
+    feeBadge: '10% fee',
   },
   {
     method: 'process',
     title: 'Process first',
-    subtitle: 'Turn it into a finished product. Takes 7 to 14 days.',
+    subtitle: 'Turn it into a finished product. Takes 5 to 8 days.',
     feeBadge: 'Flat fee',
   },
   {
@@ -69,12 +69,8 @@ function mapCategoryLabel(categoryLabel: string): MarketAssetCategory {
 }
 
 function formatReceiptTimestamp(date: Date): {
-  dateStamp: string;
   displayLabel: string;
 } {
-  const year = String(date.getFullYear());
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
   const formattedDate = date.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
@@ -85,47 +81,34 @@ function formatReceiptTimestamp(date: Date): {
     minute: '2-digit',
   });
   return {
-    dateStamp: `${year}${month}${day}`,
     displayLabel: `${formattedDate} · ${formattedTime}`,
   };
 }
 
 export function useSellHolding(holdingId?: string) {
+  const queryClient = useQueryClient();
+  const { data: currentUser } = useCurrentUser();
   const joinBulkOrders = useSettingsStore((state) => state.joinBulkOrders);
-  const holding: PortfolioHolding = useMemo(() => {
-    const matched = MOCK_PORTFOLIO_HOLDINGS.find(
-      (entry) => entry.id === holdingId,
-    );
-    return matched ?? MOCK_PORTFOLIO_HOLDINGS[0]!;
-  }, [holdingId]);
+  const { holding, rawHolding } = useHoldingDetail(holdingId);
 
   const [selectedMethod, setSelectedMethod] = useState<SellMethod>(
     joinBulkOrders && holding.status === 'Ready' ? 'bulk' : 'market',
   );
-  const [customPriceNairaText, setCustomPriceNairaText] = useState<string>(
-    String(Math.round(holding.currentValueKobo / 100)),
-  );
   const [deliveryTier, setDeliveryTier] = useState<DeliveryTier>('standard');
+  const [recipientName, setRecipientName] = useState(
+    currentUser?.name?.trim() || 'Agrochord Customer',
+  );
+  const [recipientPhone, setRecipientPhone] = useState(
+    currentUser?.phoneNumber?.trim() || '08030001122',
+  );
+  const [deliveryAddress, setDeliveryAddress] = useState('12 Farm Road, Enugu');
+  const [deliveryState, setDeliveryState] = useState('Enugu');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const isEarlyExit =
-    holding.status === 'Growing' || holding.status === 'Minor Delay';
-  const originalPurchaseKobo =
-    holding.originalPurchaseKobo ?? holding.currentValueKobo;
-  const earlyExitPenaltyKobo = isEarlyExit
-    ? Math.round(originalPurchaseKobo * 0.08)
-    : 0;
-
-  const parsedCustomNaira = Number.parseInt(customPriceNairaText || '0', 10);
-  const safeCustomNaira = Number.isFinite(parsedCustomNaira)
-    ? parsedCustomNaira
-    : 0;
-
-  const grossSaleKobo =
-    selectedMethod === 'custom'
-      ? safeCustomNaira * 100
-      : holding.currentValueKobo;
-
-  const feeRate = selectedMethod === 'bulk' ? 0.08 : 0.1;
+  const isNotMatured =
+    rawHolding !== null && rawHolding.status === HoldingStatus.ACTIVE_GROWING;
+  const grossSaleKobo = holding.currentValueKobo;
+  const feeRate = 0.1;
   const feeKobo =
     selectedMethod === 'deliver'
       ? DELIVERY_FEES_KOBO[deliveryTier]
@@ -135,58 +118,91 @@ export function useSellHolding(holdingId?: string) {
 
   const netProceedsKobo =
     selectedMethod === 'deliver'
-      ? Math.max(0, holding.currentValueKobo - feeKobo - earlyExitPenaltyKobo)
-      : Math.max(0, grossSaleKobo - feeKobo - earlyExitPenaltyKobo);
+      ? feeKobo
+      : Math.max(0, grossSaleKobo - feeKobo);
+
+  const hasValidDeliveryFields =
+    selectedMethod !== 'deliver' ||
+    (recipientName.trim().length >= 2 &&
+      recipientPhone.trim().length >= 7 &&
+      deliveryAddress.trim().length >= 5 &&
+      deliveryState.trim().length >= 2);
 
   const canSubmit =
-    selectedMethod === 'process' ||
-    (selectedMethod === 'custom' ? safeCustomNaira > 0 : grossSaleKobo > 0);
+    !isSubmitting &&
+    (selectedMethod === 'process' ||
+      (!isNotMatured && grossSaleKobo > 0 && hasValidDeliveryFields));
 
-  const updateCustomPriceNairaText = (rawText: string) => {
-    setCustomPriceNairaText(rawText.replace(/[^0-9]/g, ''));
-  };
+  const submitSellOrder = async (): Promise<OrderReceipt> => {
+    const targetHoldingId = rawHolding?.id ?? holding.id;
+    setIsSubmitting(true);
+    try {
+      const idempotencyKey = `mob_sell_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      const { displayLabel } = formatReceiptTimestamp(new Date());
 
-  const submitSellOrder = (): OrderReceipt => {
-    const timestamp = new Date();
-    const { dateStamp, displayLabel } = formatReceiptTimestamp(timestamp);
-    const sequenceSuffix = String(timestamp.getSeconds()).padStart(3, '0');
+      let orderId = idempotencyKey;
+      let badgeLabel = 'Market Pool Listing';
+      let headline = 'Listed on Market!';
+      let confirmationMessage = `Your ${holding.title.toLowerCase()} listing is now open in the market pool.`;
+      let totalPaidKobo = netProceedsKobo;
 
-    let badgeLabel = 'Market Sale';
-    let headline = 'Sale Submitted!';
-    let confirmationMessage = `Your ${holding.title.toLowerCase()} sale has been executed at current market price.`;
+      if (selectedMethod === 'deliver') {
+        const result = await agrochordApiClient.deliverHolding(targetHoldingId, {
+          deliveryTier:
+            deliveryTier === 'express'
+              ? DeliveryTierType.EXPRESS
+              : DeliveryTierType.STANDARD,
+          recipientName: recipientName.trim(),
+          recipientPhone: recipientPhone.trim(),
+          deliveryAddress: deliveryAddress.trim(),
+          deliveryState: deliveryState.trim(),
+          idempotencyKey,
+        });
+        orderId = result.transactionReference;
+        totalPaidKobo = result.order.feePaidKobo;
+        badgeLabel =
+          deliveryTier === 'express' ? 'Express Delivery' : 'Standard Delivery';
+        headline = 'Delivery Scheduled!';
+        confirmationMessage = `Physical delivery for ${holding.title.toLowerCase()} has been scheduled.`;
+        useWalletStore
+          .getState()
+          .setBalanceFromServer(result.walletAvailableBalanceKobo);
+      } else {
+        const channel = selectedMethod === 'bulk' ? 'BULK' : 'MARKET';
+        const sellResult = await agrochordApiClient.sellHolding(targetHoldingId, {
+          channel,
+          idempotencyKey,
+        });
+        orderId = sellResult.listing.id;
+        totalPaidKobo = sellResult.estimatedNetProceedsKobo;
+        if (channel === 'BULK') {
+          badgeLabel = 'Bulk B2B Pool · 10% fee';
+          headline = 'Bulk Listing Open!';
+          confirmationMessage = `Your ${holding.title.toLowerCase()} units are queued in the bulk market pool.`;
+        }
+      }
 
-    if (selectedMethod === 'custom') {
-      badgeLabel = 'Limit Order';
-      headline = 'Custom Order Listed!';
-      confirmationMessage = `Your ${holding.title.toLowerCase()} listing is live and waiting for a matching buyer.`;
-    } else if (selectedMethod === 'bulk') {
-      badgeLabel = 'Bulk B2B · 8% fee';
-      headline = 'Bulk Match Queued!';
-      confirmationMessage = `Your ${holding.title.toLowerCase()} is queued for automatic matching with verified B2B buyers.`;
-    } else if (selectedMethod === 'deliver') {
-      badgeLabel =
-        deliveryTier === 'express' ? 'Express Delivery' : 'Standard Delivery';
-      headline = 'Delivery Scheduled!';
-      confirmationMessage = `Physical delivery for ${holding.title.toLowerCase()} has been scheduled.`;
+      const receipt: OrderReceipt = {
+        orderId,
+        assetId: holding.assetId ?? targetHoldingId,
+        assetName: holding.title,
+        category: mapCategoryLabel(holding.categoryLabel),
+        imageKey: holding.imageKey,
+        badgeLabel,
+        totalPaidKobo,
+        dateTimeLabel: displayLabel,
+        paymentMethodLabel:
+          selectedMethod === 'deliver' ? 'Wallet Balance' : 'Agrochord Wallet',
+        headline,
+        confirmationMessage,
+      };
+
+      useOrderReceiptStore.getState().setLatestReceipt(receipt);
+      await invalidateAgrochordQueries(queryClient);
+      return receipt;
+    } finally {
+      setIsSubmitting(false);
     }
-
-    const receipt: OrderReceipt = {
-      orderId: `#AG${dateStamp}-${sequenceSuffix}`,
-      assetId: holding.assetId ?? holding.id,
-      assetName: holding.title,
-      category: mapCategoryLabel(holding.categoryLabel),
-      imageKey: holding.imageKey,
-      badgeLabel,
-      totalPaidKobo: selectedMethod === 'deliver' ? feeKobo : netProceedsKobo,
-      dateTimeLabel: displayLabel,
-      paymentMethodLabel:
-        selectedMethod === 'deliver' ? 'Wallet Balance' : 'Agrochord Wallet',
-      headline,
-      confirmationMessage,
-    };
-
-    useOrderReceiptStore.getState().setLatestReceipt(receipt);
-    return receipt;
   };
 
   return {
@@ -194,17 +210,23 @@ export function useSellHolding(holdingId?: string) {
     joinBulkOrders,
     selectedMethod,
     setSelectedMethod,
-    customPriceNairaText,
-    updateCustomPriceNairaText,
     deliveryTier,
     setDeliveryTier,
-    isEarlyExit,
+    recipientName,
+    setRecipientName,
+    recipientPhone,
+    setRecipientPhone,
+    deliveryAddress,
+    setDeliveryAddress,
+    deliveryState,
+    setDeliveryState,
+    isNotMatured,
     grossSaleKobo,
     feeRate,
     feeKobo,
-    earlyExitPenaltyKobo,
     netProceedsKobo,
     canSubmit,
+    isSubmitting,
     submitSellOrder,
   };
 }

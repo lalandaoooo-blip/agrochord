@@ -229,7 +229,11 @@ export function AssetPriceChartPanel({
       ? Math.max(windowWidth - AGROCHORD_SPACING.md * 4, 240)
       : 296;
 
-  const isPositive = activeSeries.changePercent >= 0;
+  const hasTrend = activeSeries.changePercent !== 0;
+  const hasChartVariation =
+    activeSeries.points.length >= 2 &&
+    Math.max(...activeSeries.points) > Math.min(...activeSeries.points);
+  const isPositive = activeSeries.changePercent > 0;
   const strokeColor = isPositive ? colors.success : colors.error;
   const parsedAlertNumber = Number.parseInt(priceAlertTargetNaira || '0', 10);
   const formattedAlertPreview =
@@ -244,25 +248,29 @@ export function AssetPriceChartPanel({
           <Text selectable style={chartStyles.priceHeadline}>
             {formatNaira(asset.unitPriceKobo).replace('.00', '')}
           </Text>
-          <Text
-            style={
-              isPositive ? chartStyles.deltaPositive : chartStyles.deltaNegative
-            }
-          >
-            {isPositive ? '+' : ''}
-            {activeSeries.changePercent.toFixed(1)}% ({selectedTimeframe})
-          </Text>
+          {hasTrend ? (
+            <Text
+              style={
+                isPositive ? chartStyles.deltaPositive : chartStyles.deltaNegative
+              }
+            >
+              {isPositive ? '+' : ''}
+              {activeSeries.changePercent.toFixed(1)}% ({selectedTimeframe})
+            </Text>
+          ) : null}
         </View>
 
-        <SparklineChart
-          points={activeSeries.points}
-          width={chartWidth}
-          height={148}
-          strokeColor={strokeColor}
-          strokeWidth={2.8}
-          showAreaFill
-          showEndDot
-        />
+        {hasChartVariation ? (
+          <SparklineChart
+            points={activeSeries.points}
+            width={chartWidth}
+            height={148}
+            strokeColor={strokeColor}
+            strokeWidth={2.8}
+            showAreaFill
+            showEndDot
+          />
+        ) : null}
 
         <View style={chartStyles.timeframeRow}>
           {ASSET_CHART_TIMEFRAMES.map((timeframe) => {

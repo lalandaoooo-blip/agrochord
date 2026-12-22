@@ -186,6 +186,7 @@ function createSuccessScreenStyles(colors: AgrochordThemeColors) {
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
       gap: AGROCHORD_SPACING.xs + 2,
+      flexShrink: 0,
     },
     metaLabel: {
       fontSize: AGROCHORD_TYPOGRAPHY.sizes.sm,
@@ -193,6 +194,8 @@ function createSuccessScreenStyles(colors: AgrochordThemeColors) {
       color: colors.textSecondary,
     },
     metaValue: {
+      flex: 1,
+      flexShrink: 1,
       fontSize: AGROCHORD_TYPOGRAPHY.sizes.sm,
       lineHeight: 18,
       fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
@@ -405,7 +408,12 @@ export default function OrderSuccessScreen() {
                     <FileText color={colors.success} size={16} />
                     <Text style={successStyles.metaLabel}>Order ID</Text>
                   </View>
-                  <Text selectable style={successStyles.metaValue}>
+                  <Text
+                    selectable
+                    numberOfLines={1}
+                    ellipsizeMode="middle"
+                    style={successStyles.metaValue}
+                  >
                     {receipt.orderId}
                   </Text>
                 </View>

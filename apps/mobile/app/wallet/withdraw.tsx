@@ -6,10 +6,11 @@ import {
   type AgrochordThemeColors,
   type ResolvedTheme,
 } from '@agrochord/design-tokens';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Check, ChevronLeft, ChevronRight, Info, X } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -324,11 +325,16 @@ export default function WalletWithdrawScreen() {
     (state) => state.selectedBankAccountId,
   );
   const selectBankAccount = useWalletStore((state) => state.selectBankAccount);
-  const withdrawFromWallet = useWalletStore(
-    (state) => state.withdrawFromWallet,
+  const syncAll = useWalletStore((state) => state.syncAll);
+
+  useFocusEffect(
+    useCallback(() => {
+      void syncAll();
+    }, [syncAll]),
   );
 
   const [amountInputText, setAmountInputText] = useState('20000');
+  const [accountNumberInput, setAccountNumberInput] = useState('');
   const [bankPickerVisible, setBankPickerVisible] = useState(false);
 
   const selectedAccount = useMemo(
@@ -345,22 +351,19 @@ export default function WalletWithdrawScreen() {
 
   const amountKobo = parsedAmountNaira * 100;
   const exceedsBalance = amountKobo > balanceKobo;
-  const canContinue = amountKobo > 0 && !exceedsBalance && !!selectedAccount;
+  const canContinue =
+    amountKobo > 0 &&
+    !exceedsBalance &&
+    (Boolean(selectedAccount) || accountNumberInput.trim().length >= 10);
 
   const handleContinue = () => {
-    if (!canContinue || !selectedAccount) {
+    if (!canContinue) {
       return;
     }
-    const createdTransaction = withdrawFromWallet({
-      amountKobo,
-      bankAccountId: selectedAccount.id,
-    });
-    if (createdTransaction) {
-      router.replace({
-        pathname: '/wallet/transactions/[id]',
-        params: { id: createdTransaction.id },
-      });
-    }
+    Alert.alert(
+      'Paystack Transfers Coming Next',
+      'Live Nigerian bank account verification and instant Paystack payout transfers will be enabled once payment integration is connected.',
+    );
   };
 
   return (
@@ -451,7 +454,26 @@ export default function WalletWithdrawScreen() {
                 <ChevronRight color={colors.textSecondary} size={20} />
               </Pressable>
             </View>
-          ) : null}
+          ) : (
+            <View style={styles.sectionBlock}>
+              <Text style={styles.sectionHeading}>Account number</Text>
+              <View style={styles.amountInputBox}>
+                <TextInput
+                  value={accountNumberInput}
+                  onChangeText={setAccountNumberInput}
+                  placeholder="Enter 10-digit account number"
+                  placeholderTextColor={colors.textMuted}
+                  keyboardType="number-pad"
+                  maxLength={10}
+                  style={styles.amountInput}
+                />
+              </View>
+              <Text style={styles.infoText}>
+                Matching Nigerian banks will be looked up automatically via
+                Paystack when live payouts are enabled.
+              </Text>
+            </View>
+          )}
 
           <View style={styles.summaryCard}>
             <View style={styles.summaryRow}>

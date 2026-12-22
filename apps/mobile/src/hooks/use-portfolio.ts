@@ -1,11 +1,14 @@
-import type { PortfolioFilter } from '@agrochord/types';
+import type { PortfolioFilter, PortfolioHolding } from '@agrochord/types';
+import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import {
-  MOCK_PORTFOLIO_HOLDINGS,
-  MOCK_PORTFOLIO_SNAPSHOTS,
-} from '@/data/mock-portfolio';
+import { AGROCHORD_QUERY_KEYS } from '@/hooks/use-live-queries';
+import { agrochordApiClient } from '@/services/api-client';
 import { useNotificationsStore } from '@/stores/use-notifications-store';
 import { usePortfolioPreferencesStore } from '@/stores/use-portfolio-preferences-store';
+import {
+  buildPortfolioSnapshots,
+  mapHoldingToPortfolioHolding,
+} from '@/utils/api-mappers';
 
 export const PORTFOLIO_FILTERS: readonly PortfolioFilter[] = [
   'All',
@@ -29,24 +32,49 @@ export function usePortfolio() {
     (state) => state.cycleTimeframe,
   );
 
-  const activeSnapshot = MOCK_PORTFOLIO_SNAPSHOTS[selectedTimeframe];
+  const holdingsQuery = useQuery({
+    queryKey: AGROCHORD_QUERY_KEYS.holdings,
+    queryFn: () => agrochordApiClient.listHoldings({ limit: 50 }),
+  });
+
+  const landSubscriptionsQuery = useQuery({
+    queryKey: AGROCHORD_QUERY_KEYS.landSubscriptions,
+    queryFn: () => agrochordApiClient.getMyLandSubscriptions(),
+  });
+
+  const allHoldings = useMemo<readonly PortfolioHolding[]>(
+    () => (holdingsQuery.data?.items ?? []).map(mapHoldingToPortfolioHolding),
+    [holdingsQuery.data],
+  );
+
+  const summary = holdingsQuery.data?.summary;
+  const totalValueKobo = summary?.totalPortfolioValueKobo ?? 0;
+  const totalPrincipalKobo = summary?.totalPrincipalKobo ?? 0;
+  const totalYieldEarnedKobo = summary?.totalYieldEarnedKobo ?? 0;
+
+  const activeSnapshot = useMemo(() => {
+    const snapshots = buildPortfolioSnapshots({
+      totalValueKobo,
+      changeAmountKobo: totalValueKobo - totalPrincipalKobo + totalYieldEarnedKobo,
+      principalKobo: totalPrincipalKobo,
+    });
+    return snapshots[selectedTimeframe];
+  }, [selectedTimeframe, totalPrincipalKobo, totalValueKobo, totalYieldEarnedKobo]);
 
   const filteredHoldings = useMemo(() => {
     if (selectedFilter === 'All') {
-      return MOCK_PORTFOLIO_HOLDINGS;
+      return allHoldings;
     }
     if (selectedFilter === 'Growing') {
-      return MOCK_PORTFOLIO_HOLDINGS.filter(
+      return allHoldings.filter(
         (holding) =>
           holding.status === 'Growing' ||
           holding.status === 'Minor Delay' ||
           holding.status === 'Processing',
       );
     }
-    return MOCK_PORTFOLIO_HOLDINGS.filter(
-      (holding) => holding.status === selectedFilter,
-    );
-  }, [selectedFilter]);
+    return allHoldings.filter((holding) => holding.status === selectedFilter);
+  }, [allHoldings, selectedFilter]);
 
   const notifications = useNotificationsStore((state) => state.notifications);
   const unreadNotificationsCount = useMemo(
@@ -59,10 +87,13 @@ export function usePortfolio() {
     selectedFilter,
     setSelectedFilter,
     filteredHoldings,
+    activeLandSubscription:
+      landSubscriptionsQuery.data?.activeSubscription ?? null,
     unreadNotificationsCount,
     isBalanceHidden,
     toggleBalanceVisibility,
     selectedTimeframe,
     cycleTimeframe,
+    isLoading: holdingsQuery.isLoading,
   };
 }

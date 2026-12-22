@@ -9,7 +9,7 @@ import {
   type PortfolioSnapshot,
   type PortfolioTimeframe,
 } from '@agrochord/types';
-import { ArrowUp, ChevronDown, Eye, EyeOff } from 'lucide-react-native';
+import { ArrowDown, ArrowUp, ChevronDown, Eye, EyeOff } from 'lucide-react-native';
 import { Pressable, Text, View } from 'react-native';
 import { SparklineChart } from '@/components/sparkline-chart';
 import { useThemedStyles } from '@/hooks/use-app-theme';
@@ -23,6 +23,7 @@ interface PortfolioValueCardProps {
 }
 
 const SPARKLINE_COLOR = '#35C96B';
+const NEGATIVE_TREND_COLOR = '#F87171';
 
 function createPortfolioValueCardStyles(colors: AgrochordThemeColors) {
   return {
@@ -93,6 +94,13 @@ function createPortfolioValueCardStyles(colors: AgrochordThemeColors) {
       color: SPARKLINE_COLOR,
       fontVariant: [...AGROCHORD_TYPOGRAPHY.tabularNums],
     },
+    deltaPercentNegativeText: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs + 1,
+      lineHeight: AGROCHORD_TYPOGRAPHY.lineHeights.sm,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
+      color: NEGATIVE_TREND_COLOR,
+      fontVariant: [...AGROCHORD_TYPOGRAPHY.tabularNums],
+    },
     deltaAmountText: {
       fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs + 1,
       lineHeight: AGROCHORD_TYPOGRAPHY.lineHeights.sm,
@@ -120,9 +128,15 @@ export function PortfolioValueCard({
   const formattedTotal = isBalanceHidden
     ? '••••••••'
     : formatNaira(snapshot.totalValueKobo).replace('.00', '');
+  const hasTrend =
+    snapshot.changeAmountKobo !== 0 || snapshot.changePercent !== 0;
+  const isPositive =
+    snapshot.changeAmountKobo >= 0 && snapshot.changePercent >= 0;
+  const trendColor = isPositive ? SPARKLINE_COLOR : NEGATIVE_TREND_COLOR;
   const formattedGain = isBalanceHidden
     ? '(••••)'
-    : `(+${formatNaira(snapshot.changeAmountKobo).replace('.00', '')})`;
+    : `(${isPositive ? '+' : '-'}${formatNaira(Math.abs(snapshot.changeAmountKobo)).replace('.00', '')})`;
+  const formattedPercent = `${isPositive ? '+' : ''}${snapshot.changePercent.toFixed(1)}%`;
 
   return (
     <View style={cardStyles.portfolioCard}>
@@ -160,27 +174,42 @@ export function PortfolioValueCard({
         {formattedTotal}
       </Text>
 
-      <View style={cardStyles.deltaRow}>
-        <ArrowUp color={SPARKLINE_COLOR} size={14} strokeWidth={2.6} />
-        <Text numberOfLines={1} style={cardStyles.deltaPercentText}>
-          +{snapshot.changePercent.toFixed(1)}%
-        </Text>
-        <Text numberOfLines={1} style={cardStyles.deltaAmountText}>
-          {formattedGain}
-        </Text>
-      </View>
+      {hasTrend ? (
+        <View style={cardStyles.deltaRow}>
+          {isPositive ? (
+            <ArrowUp color={trendColor} size={14} strokeWidth={2.6} />
+          ) : (
+            <ArrowDown color={trendColor} size={14} strokeWidth={2.6} />
+          )}
+          <Text
+            numberOfLines={1}
+            style={
+              isPositive
+                ? cardStyles.deltaPercentText
+                : cardStyles.deltaPercentNegativeText
+            }
+          >
+            {formattedPercent}
+          </Text>
+          <Text numberOfLines={1} style={cardStyles.deltaAmountText}>
+            {formattedGain}
+          </Text>
+        </View>
+      ) : null}
 
-      <View style={cardStyles.chartOverlay} pointerEvents="none">
-        <SparklineChart
-          points={snapshot.sparklinePoints}
-          width={122}
-          height={54}
-          strokeColor={SPARKLINE_COLOR}
-          strokeWidth={2.5}
-          showAreaFill
-          showEndDot
-        />
-      </View>
+      {hasTrend && snapshot.sparklinePoints.length >= 2 ? (
+        <View style={cardStyles.chartOverlay} pointerEvents="none">
+          <SparklineChart
+            points={snapshot.sparklinePoints}
+            width={122}
+            height={54}
+            strokeColor={trendColor}
+            strokeWidth={2.5}
+            showAreaFill
+            showEndDot
+          />
+        </View>
+      ) : null}
     </View>
   );
 }

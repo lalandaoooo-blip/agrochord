@@ -369,8 +369,9 @@ export default function NewSellerListingScreen() {
 
   const shopFeeKobo = useMemo(() => {
     const unitPriceNaira = parsedPriceNaira > 0 ? parsedPriceNaira : 4500;
-    return Math.round(unitPriceNaira * 0.05) * 100;
+    return Math.round(unitPriceNaira * 0.1) * 100;
   }, [parsedPriceNaira]);
+  const [isPublishing, setIsPublishing] = useState(false);
 
   const handleTogglePhoto = (imageKey: AssetImageKey) => {
     setSelectedPhotos((currentPhotos) => {
@@ -384,7 +385,10 @@ export default function NewSellerListingScreen() {
     });
   };
 
-  const handlePublish = () => {
+  const handlePublish = async () => {
+    if (isPublishing) {
+      return;
+    }
     if (!productName.trim()) {
       setValidationMessage('Enter a product name to continue.');
       return;
@@ -399,17 +403,28 @@ export default function NewSellerListingScreen() {
     }
 
     setValidationMessage(null);
-    publishListing({
-      name: productName.trim(),
-      packLabel: packLabel.trim() || '1 unit',
-      category,
-      originTab,
-      quantityAvailable: parsedQuantity,
-      priceKobo: parsedPriceNaira * 100,
-      imageKeys: selectedPhotos,
-      deliveryMode,
-    });
-    router.replace('/shop/seller');
+    setIsPublishing(true);
+    try {
+      await publishListing({
+        name: productName.trim(),
+        packLabel: packLabel.trim() || '1 unit',
+        category,
+        originTab,
+        quantityAvailable: parsedQuantity,
+        priceKobo: parsedPriceNaira * 100,
+        imageKeys: selectedPhotos,
+        deliveryMode,
+      });
+      router.replace('/shop/seller');
+    } catch (error) {
+      setValidationMessage(
+        error instanceof Error
+          ? error.message
+          : 'Could not publish listing. Please try again.',
+      );
+    } finally {
+      setIsPublishing(false);
+    }
   };
 
   return (
@@ -662,8 +677,8 @@ export default function NewSellerListingScreen() {
           <View style={styles.feeNoticeBox}>
             <Info color={colors.textPrimary} size={19} strokeWidth={2} />
             <Text style={styles.feeNoticeText}>
-              Shop Fee: 5% ({formatShopNaira(shopFeeKobo)}) will be deducted
-              before publishing.
+              Shop Fee: 10% ({formatShopNaira(shopFeeKobo)} per unit) applies
+              when orders are delivered.
             </Text>
           </View>
 
@@ -674,8 +689,14 @@ export default function NewSellerListingScreen() {
       </KeyboardAvoidingView>
 
       <SafeAreaView edges={['bottom']} style={styles.footerSafeArea}>
-        <Pressable onPress={handlePublish} style={styles.publishButton}>
-          <Text style={styles.publishButtonText}>Publish Listing</Text>
+        <Pressable
+          disabled={isPublishing}
+          onPress={handlePublish}
+          style={styles.publishButton}
+        >
+          <Text style={styles.publishButtonText}>
+            {isPublishing ? 'Publishing...' : 'Publish Listing'}
+          </Text>
         </Pressable>
       </SafeAreaView>
     </View>

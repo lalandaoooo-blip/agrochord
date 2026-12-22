@@ -35,7 +35,30 @@
         }
       ],
       "expo-secure-store",
-      "expo-video"
+      "expo-video",
+      "expo-web-browser",
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Agrochord to access your photos to upload profile, farm, product, and verification images.",
+          "cameraPermission": "Allow Agrochord to use your camera to take profile, product, and verification photos.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow Agrochord to use Face ID to unlock your account and confirm transactions."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#0F3B26"
+        }
+      ],
+      "expo-apple-authentication"
     ],
     "experiments": {
       "typedRoutes": true

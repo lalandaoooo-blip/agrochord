@@ -159,7 +159,8 @@ export function MarketAssetRow({
 
   const isLandPlan = asset.category === 'Land';
   const isPlantation = asset.category === 'Plantations';
-  const isPositive = asset.changePercent >= 0;
+  const hasTrend = asset.changePercent !== 0;
+  const isPositive = asset.changePercent > 0;
   const chartColor = isPositive ? colors.success : colors.error;
   const formattedDelta = isPositive
     ? `▲ +${asset.changePercent.toFixed(1)}%`
@@ -196,13 +197,15 @@ export function MarketAssetRow({
             </Text>
           ) : (
             <View style={rowStyles.deltaRow}>
-              <Text
-                style={
-                  isPositive ? rowStyles.deltaPositive : rowStyles.deltaNegative
-                }
-              >
-                {formattedDelta}
-              </Text>
+              {hasTrend ? (
+                <Text
+                  style={
+                    isPositive ? rowStyles.deltaPositive : rowStyles.deltaNegative
+                  }
+                >
+                  {formattedDelta}
+                </Text>
+              ) : null}
               <View style={rowStyles.riskTagPill}>
                 <Text style={rowStyles.riskTagText}>
                   {asset.riskLevel.replace(' Risk', '')}
@@ -230,7 +233,7 @@ export function MarketAssetRow({
                 {asset.treesPerUnit} trees
               </Text>
             </View>
-          ) : (
+          ) : hasTrend ? (
             <SparklineChart
               points={asset.sparklinePoints}
               width={76}
@@ -240,7 +243,7 @@ export function MarketAssetRow({
               showAreaFill
               showEndDot
             />
-          )}
+          ) : null}
           <Text style={rowStyles.timeframeCaption}>
             {isPlantation ? '1–3 yr lease' : asset.timeframeCaption}
           </Text>

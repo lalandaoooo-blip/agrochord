@@ -7,7 +7,7 @@ import {
 } from '@agrochord/design-tokens';
 import type { SellerListing } from '@agrochord/types';
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import {
   ChevronLeft,
   ChevronRight,
@@ -17,8 +17,8 @@ import {
   Store,
   X,
 } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { Alert, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { resolveShopImage } from '@/data/shop-catalog';
 import { useAppTheme, useThemedStyles } from '@/hooks/use-app-theme';
@@ -308,8 +308,15 @@ export default function SellerDashboardScreen() {
   const styles = useThemedStyles(createSellerDashboardStyles);
 
   const userListings = useShopStore((state) => state.userListings);
+  const refreshMyListings = useShopStore((state) => state.refreshMyListings);
   const toggleListingStatus = useShopStore(
     (state) => state.toggleListingStatus,
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      void refreshMyListings();
+    }, [refreshMyListings]),
   );
 
   const [showAllListings, setShowAllListings] = useState(false);
@@ -516,9 +523,19 @@ export default function SellerDashboardScreen() {
                 </Pressable>
 
                 <Pressable
-                  onPress={() => {
-                    toggleListingStatus(selectedListing.id);
+                  onPress={async () => {
+                    const targetId = selectedListing.id;
                     setSelectedListing(null);
+                    try {
+                      await toggleListingStatus(targetId);
+                    } catch (error) {
+                      Alert.alert(
+                        'Update Failed',
+                        error instanceof Error
+                          ? error.message
+                          : 'Could not update listing status.',
+                      );
+                    }
                   }}
                   style={styles.modalSecondaryButton}
                 >

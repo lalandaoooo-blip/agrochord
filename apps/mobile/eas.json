@@ -12,6 +12,9 @@
     "preview": {
       "distribution": "internal",
       "channel": "preview",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://h91lceytekx7ton6ukhhukbf.fra.prisma.build"
+      },
       "android": {
         "buildType": "apk"
       }

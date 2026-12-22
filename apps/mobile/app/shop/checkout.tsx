@@ -6,7 +6,7 @@ import {
   type ResolvedTheme,
 } from '@agrochord/design-tokens';
 import type { ShopDeliveryOption, ShopPaymentMethod } from '@agrochord/types';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import {
   ChevronLeft,
   CreditCard,
@@ -14,8 +14,9 @@ import {
   Wallet,
   X,
 } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -334,7 +335,13 @@ export default function ShopCheckoutScreen() {
   const placeOrder = useShopStore((state) => state.placeOrder);
 
   const walletBalanceKobo = useWalletStore((state) => state.balanceKobo);
-  const debitWallet = useWalletStore((state) => state.debitWallet);
+  const syncAll = useWalletStore((state) => state.syncAll);
+
+  useFocusEffect(
+    useCallback(() => {
+      void syncAll();
+    }, [syncAll]),
+  );
 
   const [deliveryOption, setDeliveryOption] =
     useState<ShopDeliveryOption>('standard');
@@ -343,6 +350,7 @@ export default function ShopCheckoutScreen() {
   const [addressModalVisible, setAddressModalVisible] = useState(false);
   const [draftStreet, setDraftStreet] = useState(deliveryAddress.street);
   const [draftRegion, setDraftRegion] = useState(deliveryAddress.region);
+  const [isPlacingOrder, setIsPlacingOrder] = useState(false);
 
   const subtotalKobo = useMemo(() => {
     return cartItems.reduce((runningTotal, cartEntry) => {
@@ -360,7 +368,10 @@ export default function ShopCheckoutScreen() {
   const totalKobo = subtotalKobo + deliveryFeeKobo;
   const hasInsufficientWalletFunds =
     paymentMethod === 'wallet' && walletBalanceKobo < totalKobo;
-  const canPlaceOrder = cartItems.length > 0 && !hasInsufficientWalletFunds;
+  const canPlaceOrder =
+    !isPlacingOrder &&
+    cartItems.length > 0 &&
+    !hasInsufficientWalletFunds;
 
   const handleOpenAddressModal = () => {
     setDraftStreet(deliveryAddress.street);
@@ -381,19 +392,33 @@ export default function ShopCheckoutScreen() {
     setAddressModalVisible(false);
   };
 
-  const handlePlaceOrder = () => {
+  const handlePlaceOrder = async () => {
     if (!canPlaceOrder) {
       return;
     }
-    if (paymentMethod === 'wallet') {
-      const debited = debitWallet(totalKobo);
-      if (!debited) {
-        return;
-      }
+    if (paymentMethod === 'card_transfer') {
+      Alert.alert(
+        'Card & Transfer Coming Soon',
+        'Card and bank transfer payments will be available when Paystack is connected. Please choose Agrochord Wallet.',
+      );
+      return;
     }
-    const createdOrder = placeOrder({ deliveryOption, paymentMethod });
-    if (createdOrder) {
-      router.replace('/shop/order-success');
+
+    setIsPlacingOrder(true);
+    try {
+      const createdOrder = await placeOrder({ deliveryOption, paymentMethod });
+      if (createdOrder) {
+        router.replace('/shop/order-success');
+      }
+    } catch (error) {
+      Alert.alert(
+        'Checkout Failed',
+        error instanceof Error
+          ? error.message
+          : 'Could not place your order. Please try again.',
+      );
+    } finally {
+      setIsPlacingOrder(false);
     }
   };
 
@@ -610,7 +635,7 @@ export default function ShopCheckoutScreen() {
               !canPlaceOrder ? styles.placeOrderTextDisabled : null,
             ]}
           >
-            Place Order
+            {isPlacingOrder ? 'Placing Order...' : 'Place Order'}
           </Text>
         </Pressable>
       </SafeAreaView>

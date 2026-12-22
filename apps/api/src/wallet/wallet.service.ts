@@ -152,8 +152,14 @@ export class WalletService {
   ) {}
 
   private async ensureDevStarterBalance(userId: string): Promise<void> {
+    const isProduction =
+      this.configService.get('NODE_ENV', { infer: true }) === 'production';
+    const isTestStarterEnabled = this.configService.get(
+      'ENABLE_TEST_STARTER_BALANCE',
+      { infer: true },
+    );
     if (
-      this.configService.get('NODE_ENV', { infer: true }) === 'production' ||
+      (isProduction && !isTestStarterEnabled) ||
       process.env.DISABLE_DEV_STARTER_BALANCE === 'true'
     ) {
       return;

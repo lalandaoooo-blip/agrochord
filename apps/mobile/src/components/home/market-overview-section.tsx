@@ -102,6 +102,13 @@ function createMarketSectionStyles(colors: AgrochordThemeColors) {
       color: colors.success,
       fontVariant: [...AGROCHORD_TYPOGRAPHY.tabularNums],
     },
+    changeTextNegative: {
+      fontSize: 11,
+      lineHeight: 14,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.semibold,
+      color: colors.error,
+      fontVariant: [...AGROCHORD_TYPOGRAPHY.tabularNums],
+    },
   };
 }
 
@@ -133,46 +140,62 @@ export function MarketOverviewSection({ items }: MarketOverviewSectionProps) {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={marketStyles.horizontalListContent}
       >
-        {items.map((item) => (
-          <Pressable
-            key={item.id}
-            onPress={() =>
-              router.push({
-                pathname: '/asset/[id]',
-                params: {
-                  id: item.id === 'farmland' ? 'land-standard' : item.id,
-                },
-              })
-            }
-            style={marketStyles.assetCard}
-          >
-            <Image
-              source={ASSET_IMAGES[item.imageKey]}
-              style={marketStyles.thumbnail}
-              contentFit="cover"
-            />
-            <View style={marketStyles.infoColumn}>
-              <Text style={marketStyles.assetName} numberOfLines={1}>
-                {item.name}
-              </Text>
-              <Text selectable style={marketStyles.assetPrice} numberOfLines={1}>
-                {formatNaira(item.unitPriceKobo).replace('.00', '')}
-              </Text>
-              <View style={marketStyles.deltaAndChartRow}>
-                <Text style={marketStyles.changeText}>
-                  ▲ +{item.changePercent.toFixed(1)}%
+        {items.map((item) => {
+          const hasTrend = item.changePercent !== 0;
+          const isPositive = item.changePercent > 0;
+          const trendColor = isPositive ? colors.success : colors.error;
+
+          return (
+            <Pressable
+              key={item.id}
+              onPress={() =>
+                router.push({
+                  pathname: '/asset/[id]',
+                  params: {
+                    id: item.id === 'farmland' ? 'land-standard' : item.id,
+                  },
+                })
+              }
+              style={marketStyles.assetCard}
+            >
+              <Image
+                source={ASSET_IMAGES[item.imageKey]}
+                style={marketStyles.thumbnail}
+                contentFit="cover"
+              />
+              <View style={marketStyles.infoColumn}>
+                <Text style={marketStyles.assetName} numberOfLines={1}>
+                  {item.name}
                 </Text>
-                <SparklineChart
-                  points={item.sparklinePoints}
-                  width={42}
-                  height={16}
-                  strokeColor={colors.success}
-                  strokeWidth={1.8}
-                />
+                <Text selectable style={marketStyles.assetPrice} numberOfLines={1}>
+                  {formatNaira(item.unitPriceKobo).replace('.00', '')}
+                </Text>
+                {hasTrend ? (
+                  <View style={marketStyles.deltaAndChartRow}>
+                    <Text
+                      style={
+                        isPositive
+                          ? marketStyles.changeText
+                          : marketStyles.changeTextNegative
+                      }
+                    >
+                      {isPositive
+                        ? `▲ +${item.changePercent.toFixed(1)}%`
+                        : `▼ ${item.changePercent.toFixed(1)}%`}
+                    </Text>
+                    <SparklineChart
+                      points={item.sparklinePoints}
+                      width={42}
+                      height={16}
+                      strokeColor={trendColor}
+                      strokeWidth={1.8}
+                    />
+                  </View>
+                ) : null}
               </View>
-            </View>
-          </Pressable>
-        ))}
+            </Pressable>
+          );
+        })}
       </ScrollView>
     </View>
   );

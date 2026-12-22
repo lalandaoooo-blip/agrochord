@@ -27,13 +27,17 @@ function buildPolylinePath(
   areaPath: string;
   endPoint: { coordinateX: number; coordinateY: number } | null;
 } {
-  if (points.length === 0) {
+  if (points.length < 2) {
     return { linePath: '', areaPath: '', endPoint: null };
   }
 
   const minValue = Math.min(...points);
   const maxValue = Math.max(...points);
-  const range = Math.max(maxValue - minValue, 1);
+  if (maxValue === minValue) {
+    return { linePath: '', areaPath: '', endPoint: null };
+  }
+
+  const range = maxValue - minValue;
   const drawableWidth = Math.max(width - padding * 2, 1);
   const drawableHeight = Math.max(height - padding * 2, 1);
   const stepWidth =

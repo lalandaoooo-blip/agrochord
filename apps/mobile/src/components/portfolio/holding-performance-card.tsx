@@ -9,7 +9,7 @@ import {
   type HoldingPerformanceSeries,
   type HoldingPerformanceTimeframe,
 } from '@agrochord/types';
-import { ArrowUpRight } from 'lucide-react-native';
+import { ArrowDownRight, ArrowUpRight } from 'lucide-react-native';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { SparklineChart } from '@/components/sparkline-chart';
 import { useAppTheme, useThemedStyles } from '@/hooks/use-app-theme';
@@ -62,6 +62,22 @@ function createPerformanceCardStyles(colors: AgrochordThemeColors) {
       fontVariant: [...AGROCHORD_TYPOGRAPHY.tabularNums],
       letterSpacing: -0.4,
     },
+    percentValueNegative: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xxl + 2,
+      lineHeight: 32,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
+      color: colors.error,
+      fontVariant: [...AGROCHORD_TYPOGRAPHY.tabularNums],
+      letterSpacing: -0.4,
+    },
+    percentValueNeutral: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xxl + 2,
+      lineHeight: 32,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
+      color: colors.textSecondary,
+      fontVariant: [...AGROCHORD_TYPOGRAPHY.tabularNums],
+      letterSpacing: -0.4,
+    },
     amountGain: {
       fontSize: AGROCHORD_TYPOGRAPHY.sizes.sm + 1,
       lineHeight: AGROCHORD_TYPOGRAPHY.lineHeights.sm,
@@ -70,11 +86,24 @@ function createPerformanceCardStyles(colors: AgrochordThemeColors) {
       fontVariant: [...AGROCHORD_TYPOGRAPHY.tabularNums],
       paddingLeft: 26,
     },
+    amountGainNegative: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.sm + 1,
+      lineHeight: AGROCHORD_TYPOGRAPHY.lineHeights.sm,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.semibold,
+      color: colors.error,
+      fontVariant: [...AGROCHORD_TYPOGRAPHY.tabularNums],
+      paddingLeft: 26,
+    },
     subtitleCaption: {
       fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs + 1,
       lineHeight: AGROCHORD_TYPOGRAPHY.lineHeights.xs + 2,
       color: colors.textSecondary,
       paddingLeft: 26,
+    },
+    subtitleCaptionFlush: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs + 1,
+      lineHeight: AGROCHORD_TYPOGRAPHY.lineHeights.xs + 2,
+      color: colors.textSecondary,
     },
     chartContainer: {
       alignItems: 'flex-end' as const,
@@ -123,40 +152,78 @@ export function HoldingPerformanceCard({
       ? Math.min(168, Math.max(120, Math.round(windowWidth * 0.38)))
       : 146;
 
+  const hasTrend =
+    activePerformance.changePercent !== 0 ||
+    activePerformance.changeAmountKobo !== 0;
+  const isPositive = activePerformance.changePercent >= 0;
+  const trendColor = isPositive ? colors.success : colors.error;
+  const formattedGain = `${isPositive ? '+' : '-'}${formatNaira(Math.abs(activePerformance.changeAmountKobo)).replace('.00', '')}`;
+
   return (
     <View style={perfStyles.card}>
       <Text style={perfStyles.cardTitle}>Performance</Text>
 
       <View style={perfStyles.middleRow}>
         <View style={perfStyles.statsColumn}>
-          <View style={perfStyles.percentRow}>
-            <ArrowUpRight
-              color={colors.success}
-              size={22}
-              strokeWidth={2.6}
-            />
-            <Text style={perfStyles.percentValue}>
-              +{activePerformance.changePercent.toFixed(1)}%
-            </Text>
-          </View>
-          <Text style={perfStyles.amountGain}>
-            (+{formatNaira(activePerformance.changeAmountKobo).replace('.00', '')}
-            )
-          </Text>
-          <Text style={perfStyles.subtitleCaption}>vs purchase price</Text>
+          {hasTrend ? (
+            <>
+              <View style={perfStyles.percentRow}>
+                {isPositive ? (
+                  <ArrowUpRight
+                    color={trendColor}
+                    size={22}
+                    strokeWidth={2.6}
+                  />
+                ) : (
+                  <ArrowDownRight
+                    color={trendColor}
+                    size={22}
+                    strokeWidth={2.6}
+                  />
+                )}
+                <Text
+                  style={
+                    isPositive
+                      ? perfStyles.percentValue
+                      : perfStyles.percentValueNegative
+                  }
+                >
+                  {isPositive ? '+' : ''}
+                  {activePerformance.changePercent.toFixed(1)}%
+                </Text>
+              </View>
+              <Text
+                style={
+                  isPositive
+                    ? perfStyles.amountGain
+                    : perfStyles.amountGainNegative
+                }
+              >
+                ({formattedGain})
+              </Text>
+              <Text style={perfStyles.subtitleCaption}>vs purchase price</Text>
+            </>
+          ) : (
+            <>
+              <Text style={perfStyles.percentValueNeutral}>0.0%</Text>
+              <Text style={perfStyles.subtitleCaptionFlush}>No change yet</Text>
+            </>
+          )}
         </View>
 
-        <View style={perfStyles.chartContainer}>
-          <SparklineChart
-            points={activePerformance.points}
-            width={chartWidth}
-            height={74}
-            strokeColor={colors.success}
-            strokeWidth={2.6}
-            showAreaFill
-            showEndDot
-          />
-        </View>
+        {hasTrend ? (
+          <View style={perfStyles.chartContainer}>
+            <SparklineChart
+              points={activePerformance.points}
+              width={chartWidth}
+              height={74}
+              strokeColor={trendColor}
+              strokeWidth={2.6}
+              showAreaFill
+              showEndDot
+            />
+          </View>
+        ) : null}
       </View>
 
       <View style={perfStyles.timeframeRow}>

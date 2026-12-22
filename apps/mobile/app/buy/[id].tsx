@@ -9,7 +9,9 @@ import { formatNaira } from '@agrochord/types';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ArrowRight, Check, Wallet } from 'lucide-react-native';
+import { ApiClientError } from '@agrochord/api-client';
 import {
+  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -217,12 +219,36 @@ export default function BuyAssetScreen() {
     typeof qty === 'string' ? Number.parseInt(qty, 10) : undefined;
   const checkout = useBuyAsset(assetId, parsedQty);
 
-  const handleConfirmPurchase = () => {
+  const handleConfirmPurchase = async () => {
     if (!checkout.canSubmitOrder) {
       return;
     }
-    checkout.submitOrder();
-    router.replace('/buy/success');
+    try {
+      await checkout.submitOrder();
+      router.replace('/buy/success');
+    } catch (error) {
+      if (
+        error instanceof ApiClientError &&
+        (error.code === 'LAND_SUBSCRIPTION_REQUIRED' ||
+          error.code === 'INSUFFICIENT_LAND_CAPACITY')
+      ) {
+        Alert.alert('Farmland Space Needed', error.message, [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Manage Land',
+            onPress: () => router.push('/land/manage'),
+          },
+        ]);
+        return;
+      }
+
+      Alert.alert(
+        'Purchase Failed',
+        error instanceof Error
+          ? error.message
+          : 'Could not complete purchase. Please try again.',
+      );
+    }
   };
 
   return (
@@ -410,7 +436,7 @@ export default function BuyAssetScreen() {
               !checkout.canSubmitOrder ? buyStyles.ctaTextDisabled : null,
             ]}
           >
-            {checkout.ctaLabel}
+            {checkout.isSubmitting ? 'Processing...' : checkout.ctaLabel}
           </Text>
           <ArrowRight
             color={

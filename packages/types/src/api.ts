@@ -234,6 +234,7 @@ export interface CatalogAssetDetail extends CatalogAssetItem {
 }
 
 export interface MarketCapApiSummary {
+  totalMarketCapKobo: KoboAmount;
   totalActiveAssets: number;
   coreLaunchCount: number;
   livestockCount: number;

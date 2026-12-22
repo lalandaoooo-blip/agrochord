@@ -5,14 +5,17 @@ import {
   AGROCHORD_TYPOGRAPHY,
   type AgrochordThemeColors,
 } from '@agrochord/design-tokens';
+import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ArrowLeft, Check } from 'lucide-react-native';
 import { useMemo } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MOCK_PORTFOLIO_HOLDINGS } from '@/data/mock-portfolio';
 import { useThemedStyles } from '@/hooks/use-app-theme';
+import { useHoldingDetail } from '@/hooks/use-holding-detail';
+import { AGROCHORD_QUERY_KEYS } from '@/hooks/use-live-queries';
+import { agrochordApiClient } from '@/services/api-client';
 
 interface ProcessingStageItem {
   id: string;
@@ -217,17 +220,60 @@ export default function ProcessingStatusScreen() {
     product?: string;
   }>();
   const statusStyles = useThemedStyles(createProcessingStatusStyles);
+  const targetHoldingId = typeof id === 'string' ? id : '';
+  const { holding } = useHoldingDetail(targetHoldingId);
 
-  const holding = useMemo(
-    () =>
-      MOCK_PORTFOLIO_HOLDINGS.find((entry) => entry.id === id) ??
-      MOCK_PORTFOLIO_HOLDINGS[0]!,
-    [id],
-  );
+  const fulfillmentQuery = useQuery({
+    queryKey: AGROCHORD_QUERY_KEYS.holdingFulfillment(targetHoldingId),
+    queryFn: () => agrochordApiClient.getHoldingFulfillment(targetHoldingId),
+    enabled: Boolean(targetHoldingId),
+  });
+
+  const latestOrder = fulfillmentQuery.data?.[0] ?? null;
+
+  const stages = useMemo<readonly ProcessingStageItem[]>(() => {
+    if (!latestOrder || latestOrder.timeline.length === 0) {
+      return PROCESSING_STAGES;
+    }
+
+    let seenIncomplete = false;
+    return latestOrder.timeline.map((step) => {
+      if (step.completed) {
+        return {
+          id: step.status,
+          title: step.label,
+          caption: step.timestamp
+            ? new Date(step.timestamp).toLocaleDateString('en-US', {
+                month: 'short',
+                day: 'numeric',
+              })
+            : 'Completed',
+          state: 'done' as const,
+        };
+      }
+      if (!seenIncomplete) {
+        seenIncomplete = true;
+        return {
+          id: step.status,
+          title: step.label,
+          caption: 'In progress',
+          state: 'active' as const,
+        };
+      }
+      return {
+        id: step.status,
+        title: step.label,
+        caption: 'Next',
+        state: 'pending' as const,
+      };
+    });
+  }, [latestOrder]);
+
   const productName =
-    typeof product === 'string' && product.length > 0
+    latestOrder?.optionLabel ??
+    (typeof product === 'string' && product.length > 0
       ? product
-      : 'Processed product';
+      : 'Fulfillment order');
 
   return (
     <View style={statusStyles.screenContainer}>
@@ -241,9 +287,9 @@ export default function ProcessingStatusScreen() {
             <ArrowLeft color={AGROCHORD_PALETTE.white} size={20} />
           </Pressable>
           <View style={statusStyles.topTitles}>
-            <Text style={statusStyles.topTitle}>Processing</Text>
+            <Text style={statusStyles.topTitle}>Fulfillment</Text>
             <Text style={statusStyles.topSubtitle}>
-              {holding.title} to {productName.toLowerCase()}
+              {holding.title} · {productName}
             </Text>
           </View>
         </View>
@@ -255,20 +301,24 @@ export default function ProcessingStatusScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={statusStyles.countdownCard}>
-            <Text style={statusStyles.countdownLabel}>Ready in about</Text>
-            <Text style={statusStyles.countdownValue}>5 days</Text>
+            <Text style={statusStyles.countdownLabel}>Order Status</Text>
+            <Text style={statusStyles.countdownValue}>
+              {latestOrder ? latestOrder.status.replace(/_/g, ' ') : 'In Progress'}
+            </Text>
             <View style={statusStyles.progressTrack}>
               <View style={statusStyles.progressFill} />
             </View>
             <Text style={statusStyles.countdownCaption}>
-              Day 5 of about 10
+              {latestOrder
+                ? `Reference: ${latestOrder.reference}`
+                : 'Loading fulfillment timeline...'}
             </Text>
           </View>
 
           <Text style={statusStyles.sectionTitle}>Progress</Text>
 
           <View style={statusStyles.timelineCard}>
-            {PROCESSING_STAGES.map((stage) => (
+            {stages.map((stage) => (
               <View key={stage.id} style={statusStyles.stageRow}>
                 {stage.state === 'done' ? (
                   <View style={statusStyles.stageDoneCircle}>

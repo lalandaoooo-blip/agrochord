@@ -332,10 +332,10 @@ export function AssetOverviewPanel({
       <View style={overviewStyles.container}>
         <View style={overviewStyles.landGuideCard}>
           <Text style={overviewStyles.sectionTitle}>
-            Plot Capacity & Crop Mixing
+            Land Capacity & Crop Mixing
           </Text>
           <Text style={overviewStyles.landNoticeSubtitle}>
-            Each crop unit consumes Land Units (LU) on your active plot. Mix
+            Each crop unit consumes Land Units (LU) on your active land. Mix
             different crops anytime within your {asset.landCapacityUnits} LU
             capacity ({asset.landAreaSqm} sqm).
           </Text>
@@ -356,7 +356,7 @@ export function AssetOverviewPanel({
             Monthly Renewal & 60-Day Grace Rule
           </Text>
           <Text style={overviewStyles.landNoticeSubtitle}>
-            If a monthly renewal is missed, you have 60 days before the plot is
+            If a monthly renewal is missed, you have 60 days before the land is
             reassigned, with reminders sent on days 50, 55, and 58.
           </Text>
         </View>
@@ -364,11 +364,15 @@ export function AssetOverviewPanel({
     );
   }
 
-  const isPositive = activeSeries.changePercent >= 0;
+  const hasTrend = activeSeries.changePercent !== 0;
+  const hasChartVariation =
+    activeSeries.points.length >= 2 &&
+    Math.max(...activeSeries.points) > Math.min(...activeSeries.points);
+  const isPositive = activeSeries.changePercent > 0;
   const chartColor = isPositive ? colors.success : colors.error;
   const formattedDelta = isPositive
     ? `▲ +${activeSeries.changePercent.toFixed(1)}% (${formatNaira(activeSeries.changeAmountKobo).replace('.00', '')})`
-    : `▼ ${activeSeries.changePercent.toFixed(1)}% (${formatNaira(activeSeries.changeAmountKobo).replace('.00', '')})`;
+    : `▼ ${activeSeries.changePercent.toFixed(1)}% (-${formatNaira(Math.abs(activeSeries.changeAmountKobo)).replace('.00', '')})`;
 
   return (
     <View style={overviewStyles.container}>
@@ -388,27 +392,31 @@ export function AssetOverviewPanel({
           {formatNaira(asset.unitPriceKobo).replace('.00', '')}
         </Text>
 
-        <Text
-          style={
-            isPositive
-              ? overviewStyles.deltaPositive
-              : overviewStyles.deltaNegative
-          }
-        >
-          {formattedDelta}
-        </Text>
+        {hasTrend ? (
+          <Text
+            style={
+              isPositive
+                ? overviewStyles.deltaPositive
+                : overviewStyles.deltaNegative
+            }
+          >
+            {formattedDelta}
+          </Text>
+        ) : null}
 
-        <View style={overviewStyles.chartContainer}>
-          <SparklineChart
-            points={activeSeries.points}
-            width={chartWidth}
-            height={112}
-            strokeColor={chartColor}
-            strokeWidth={2.5}
-            showAreaFill
-            showEndDot
-          />
-        </View>
+        {hasChartVariation ? (
+          <View style={overviewStyles.chartContainer}>
+            <SparklineChart
+              points={activeSeries.points}
+              width={chartWidth}
+              height={112}
+              strokeColor={chartColor}
+              strokeWidth={2.5}
+              showAreaFill
+              showEndDot
+            />
+          </View>
+        ) : null}
 
         <View style={overviewStyles.timeframeRow}>
           {ASSET_CHART_TIMEFRAMES.map((timeframe) => {
@@ -438,12 +446,7 @@ export function AssetOverviewPanel({
 
       {asset.category === 'Crops' && asset.requiredLandUnits !== undefined ? (
         <Pressable
-          onPress={() =>
-            router.push({
-              pathname: '/asset/[id]',
-              params: { id: 'land-standard' },
-            })
-          }
+          onPress={() => router.push('/land/manage')}
           style={overviewStyles.landNoticeCard}
         >
           <Sprout
@@ -452,11 +455,12 @@ export function AssetOverviewPanel({
           />
           <View style={overviewStyles.landNoticeTextWrap}>
             <Text style={overviewStyles.landNoticeTitle}>
-              Requires {asset.requiredLandUnits} Land Unit (LU) per unit
+              Needs {asset.requiredLandUnits} LU per unit
             </Text>
             <Text style={overviewStyles.landNoticeSubtitle}>
-              Your active plot has {asset.userFreeLandUnits ?? 0} of{' '}
-              {asset.userTotalLandUnits ?? 0} LU free for planting.
+              {(asset.userTotalLandUnits ?? 0) === 0
+                ? 'No land yet · Buy Land'
+                : `${asset.userFreeLandUnits ?? 0} of ${asset.userTotalLandUnits} LU free · Manage Land`}
             </Text>
           </View>
           <ArrowRight color={colors.textSecondary} size={16} />

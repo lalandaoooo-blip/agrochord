@@ -255,6 +255,7 @@ export function CropAmountSection({
     (requiredLandUnits / safeTotalUnits) * 100,
   );
   const unitLabel = quantity === 1 ? 'unit' : 'units';
+  const hasNoLand = totalLandUnits === 0;
 
   return (
     <View style={cropStyles.container}>
@@ -267,7 +268,9 @@ export function CropAmountSection({
               hasInsufficientLand ? cropStyles.capacityProjectedWarn : null,
             ]}
           >
-            {projectedUsedLandUnits} of {totalLandUnits} LU after this buy
+            {hasNoLand
+              ? 'No land yet'
+              : `${projectedUsedLandUnits} of ${totalLandUnits} LU after this buy`}
           </Text>
         </View>
 
@@ -287,7 +290,9 @@ export function CropAmountSection({
 
         <View style={cropStyles.capacityFooterRow}>
           <Text style={cropStyles.capacityCaption}>
-            {usedLandUnits} LU used · {freeLandUnits} LU free
+            {hasNoLand
+              ? 'Requires land to plant'
+              : `${usedLandUnits} LU used · ${freeLandUnits} LU free`}
           </Text>
           <Text
             style={[
@@ -304,14 +309,18 @@ export function CropAmountSection({
             <View style={cropStyles.landWarnTextWrap}>
               <AlertTriangle color={colors.error} size={15} />
               <Text style={cropStyles.landWarnText}>
-                Needs {requiredLandUnits} LU — only {freeLandUnits} LU free.
+                {hasNoLand
+                  ? `Needs ${requiredLandUnits} LU`
+                  : `Needs ${requiredLandUnits} LU (${freeLandUnits} LU free)`}
               </Text>
             </View>
             <Pressable
               onPress={onPressManageLand}
               style={cropStyles.manageLandLink}
             >
-              <Text style={cropStyles.manageLandText}>Manage Plot</Text>
+              <Text style={cropStyles.manageLandText}>
+                {hasNoLand ? 'Buy Land' : 'Manage Land'}
+              </Text>
               <ArrowRight color={colors.primary} size={12} strokeWidth={2.5} />
             </Pressable>
           </View>

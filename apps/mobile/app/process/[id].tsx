@@ -6,78 +6,18 @@ import {
   type AgrochordThemeColors,
 } from '@agrochord/design-tokens';
 import { formatNaira, type ProcessingProductOption } from '@agrochord/types';
+import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ArrowLeft } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MOCK_PORTFOLIO_HOLDINGS } from '@/data/mock-portfolio';
 import { useThemedStyles } from '@/hooks/use-app-theme';
-
-function getProcessingOptions(holdingId: string): readonly ProcessingProductOption[] {
-  if (holdingId.includes('layer') || holdingId.includes('egg')) {
-    return [
-      {
-        id: 'egg-powder',
-        name: 'Egg powder',
-        subtitle: 'Dehydrated commercial bakery grade',
-        flatFeeKobo: 850_000,
-        turnaroundLabel: '7 to 10 days',
-      },
-      {
-        id: 'pickled-eggs',
-        name: 'Pickled eggs',
-        subtitle: 'Brined and jarred for retail shelf life',
-        flatFeeKobo: 650_000,
-        turnaroundLabel: '7 to 14 days',
-      },
-    ];
-  }
-
-  if (holdingId.includes('maize')) {
-    return [
-      {
-        id: 'maize-flour',
-        name: 'Maize flour',
-        subtitle: 'Milled and packed for you',
-        flatFeeKobo: 950_000,
-        turnaroundLabel: '7 to 14 days',
-      },
-      {
-        id: 'maize-grits',
-        name: 'Maize grits',
-        subtitle: 'Cleaned and cut for cooking',
-        flatFeeKobo: 800_000,
-        turnaroundLabel: '7 to 12 days',
-      },
-      {
-        id: 'animal-feed',
-        name: 'Animal feed',
-        subtitle: 'Ground and bagged',
-        flatFeeKobo: 700_000,
-        turnaroundLabel: '5 to 10 days',
-      },
-    ];
-  }
-
-  return [
-    {
-      id: 'packaged-cut',
-      name: 'Cleaned & packaged harvest',
-      subtitle: 'Processed and cold-packed for premium resale',
-      flatFeeKobo: 1_200_000,
-      turnaroundLabel: '7 to 14 days',
-    },
-    {
-      id: 'bulk-dried',
-      name: 'Dried & graded batch',
-      subtitle: 'Moisture-controlled and bagged for B2B buyers',
-      flatFeeKobo: 950_000,
-      turnaroundLabel: '7 to 14 days',
-    },
-  ];
-}
+import { useHoldingDetail } from '@/hooks/use-holding-detail';
+import { invalidateAgrochordQueries } from '@/hooks/use-live-queries';
+import { agrochordApiClient } from '@/services/api-client';
+import { useWalletStore } from '@/stores/use-wallet-store';
 
 function createProcessStyles(colors: AgrochordThemeColors) {
   return {
@@ -261,25 +201,72 @@ function createProcessStyles(colors: AgrochordThemeColors) {
 
 export default function ProcessHoldingScreen() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const processStyles = useThemedStyles(createProcessStyles);
+  const { holding, rawHolding } = useHoldingDetail(
+    typeof id === 'string' ? id : undefined,
+  );
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const holding = useMemo(
-    () =>
-      MOCK_PORTFOLIO_HOLDINGS.find((entry) => entry.id === id) ??
-      MOCK_PORTFOLIO_HOLDINGS[0]!,
-    [id],
-  );
-  const options = useMemo(
-    () => getProcessingOptions(holding.id),
-    [holding.id],
-  );
-  const [selectedOptionId, setSelectedOptionId] = useState<string>(
-    options[0]?.id ?? 'maize-flour',
-  );
+  const options = useMemo<readonly ProcessingProductOption[]>(() => {
+    const serverOptions = rawHolding?.availableProcessingOptions ?? [];
+    return serverOptions.map((option) => ({
+      id: option.id,
+      name: option.title,
+      subtitle: option.description,
+      flatFeeKobo: option.feeKobo,
+      turnaroundLabel: `${option.estimatedDays} days`,
+    }));
+  }, [rawHolding]);
+
+  const [selectedOptionId, setSelectedOptionId] = useState<string>('');
+
+  useEffect(() => {
+    if (
+      options.length > 0 &&
+      !options.some((option) => option.id === selectedOptionId)
+    ) {
+      setSelectedOptionId(options[0]!.id);
+    }
+  }, [options, selectedOptionId]);
 
   const selectedOption =
-    options.find((option) => option.id === selectedOptionId) ?? options[0]!;
+    options.find((option) => option.id === selectedOptionId) ?? options[0];
+
+  const handleStartProcessing = async () => {
+    if (!rawHolding || !selectedOption || isSubmitting) {
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const idempotencyKey = `mob_prc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      const result = await agrochordApiClient.processHolding(rawHolding.id, {
+        optionId: selectedOption.id,
+        idempotencyKey,
+      });
+      useWalletStore
+        .getState()
+        .setBalanceFromServer(result.walletAvailableBalanceKobo);
+      await invalidateAgrochordQueries(queryClient);
+      router.replace({
+        pathname: '/process/status/[id]',
+        params: {
+          id: rawHolding.id,
+          product: selectedOption.name,
+        },
+      });
+    } catch (error) {
+      Alert.alert(
+        'Processing Failed',
+        error instanceof Error
+          ? error.message
+          : 'Could not start processing for this holding.',
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   return (
     <View style={processStyles.screenContainer}>
@@ -309,53 +296,59 @@ export default function ProcessHoldingScreen() {
           </Text>
 
           <View style={processStyles.optionsList}>
-            {options.map((option) => {
-              const isSelected = option.id === selectedOption.id;
-              return (
-                <Pressable
-                  key={option.id}
-                  onPress={() => setSelectedOptionId(option.id)}
-                  style={[
-                    processStyles.optionCard,
-                    isSelected ? processStyles.optionCardSelected : null,
-                  ]}
-                >
-                  <View
+            {options.length === 0 ? (
+              <Text style={processStyles.stepSubtitle}>
+                No processing options available for this holding yet.
+              </Text>
+            ) : (
+              options.map((option) => {
+                const isSelected = selectedOption?.id === option.id;
+                return (
+                  <Pressable
+                    key={option.id}
+                    onPress={() => setSelectedOptionId(option.id)}
                     style={[
-                      processStyles.radioOuter,
-                      isSelected ? processStyles.radioOuterSelected : null,
+                      processStyles.optionCard,
+                      isSelected ? processStyles.optionCardSelected : null,
                     ]}
                   >
-                    {isSelected ? (
-                      <View style={processStyles.radioInner} />
-                    ) : null}
-                  </View>
-
-                  <View style={processStyles.optionCopy}>
-                    <Text style={processStyles.optionTitle}>{option.name}</Text>
-                    <Text style={processStyles.optionSubtitle}>
-                      {option.subtitle}
-                    </Text>
-                  </View>
-
-                  <View
-                    style={[
-                      processStyles.feePill,
-                      isSelected ? processStyles.feePillSelected : null,
-                    ]}
-                  >
-                    <Text
+                    <View
                       style={[
-                        processStyles.feePillText,
-                        isSelected ? processStyles.feePillTextSelected : null,
+                        processStyles.radioOuter,
+                        isSelected ? processStyles.radioOuterSelected : null,
                       ]}
                     >
-                      {formatNaira(option.flatFeeKobo).replace('.00', '')}
-                    </Text>
-                  </View>
-                </Pressable>
-              );
-            })}
+                      {isSelected ? (
+                        <View style={processStyles.radioInner} />
+                      ) : null}
+                    </View>
+
+                    <View style={processStyles.optionCopy}>
+                      <Text style={processStyles.optionTitle}>{option.name}</Text>
+                      <Text style={processStyles.optionSubtitle}>
+                        {option.subtitle}
+                      </Text>
+                    </View>
+
+                    <View
+                      style={[
+                        processStyles.feePill,
+                        isSelected ? processStyles.feePillSelected : null,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          processStyles.feePillText,
+                          isSelected ? processStyles.feePillTextSelected : null,
+                        ]}
+                      >
+                        {formatNaira(option.flatFeeKobo).replace('.00', '')}
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })
+            )}
           </View>
 
           <Text style={processStyles.sectionTitle}>How it works</Text>
@@ -376,7 +369,10 @@ export default function ProcessHoldingScreen() {
               <View style={processStyles.stepCopy}>
                 <Text style={processStyles.stepTitle}>We keep you updated</Text>
                 <Text style={processStyles.stepSubtitle}>
-                  Follow every step here, takes {selectedOption.turnaroundLabel}
+                  Follow every step here
+                  {selectedOption
+                    ? `, takes ${selectedOption.turnaroundLabel}`
+                    : ''}
                 </Text>
               </View>
             </View>
@@ -397,18 +393,13 @@ export default function ProcessHoldingScreen() {
 
         <SafeAreaView edges={['bottom']} style={processStyles.bottomSafeArea}>
           <Pressable
-            onPress={() =>
-              router.replace({
-                pathname: '/process/status/[id]',
-                params: {
-                  id: holding.id,
-                  product: selectedOption.name,
-                },
-              })
-            }
+            disabled={!selectedOption || isSubmitting}
+            onPress={handleStartProcessing}
             style={processStyles.ctaButton}
           >
-            <Text style={processStyles.ctaText}>Start processing</Text>
+            <Text style={processStyles.ctaText}>
+              {isSubmitting ? 'Starting processing...' : 'Start processing'}
+            </Text>
           </Pressable>
         </SafeAreaView>
       </View>

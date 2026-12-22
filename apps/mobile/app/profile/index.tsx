@@ -661,21 +661,28 @@ export default function ProfileScreen() {
       setBankError('Enter a valid 10-digit Nigerian NUBAN account number.');
       return;
     }
-    const matchedBank =
-      BANK_OPTIONS.find((option) => option.code === selectedBankCode) ??
-      BANK_OPTIONS[0]!;
-    const masked = `${cleaned.slice(0, 3)}•••${cleaned.slice(-4)}`;
-    addBankAccount({
-      id: `bank-${selectedBankCode}-${Date.now()}`,
-      bankName: matchedBank.name,
-      maskedAccountNumber: masked,
-      accountHolderName: displayName.toUpperCase(),
-      shortCode: matchedBank.shortCode,
-      accentColor: matchedBank.accentColor,
-    });
-    setAccountNumberDraft('');
+    const bankCodeMap: Record<BankOptionCode, string> = {
+      access: '044',
+      gtbank: '058',
+      wema: '035',
+    };
     setBankError('');
-    setAddBankModalVisible(false);
+    void addBankAccount({
+      bankCode: bankCodeMap[selectedBankCode],
+      accountNumber: cleaned,
+      accountHolderName: displayName.toUpperCase(),
+    })
+      .then(() => {
+        setAccountNumberDraft('');
+        setAddBankModalVisible(false);
+      })
+      .catch((error: unknown) => {
+        setBankError(
+          error instanceof Error
+            ? error.message
+            : 'Could not save bank account.',
+        );
+      });
   };
 
   return (

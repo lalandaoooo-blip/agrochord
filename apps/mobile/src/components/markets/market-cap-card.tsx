@@ -63,6 +63,13 @@ function createMarketCapStyles(colors: AgrochordThemeColors) {
       color: colors.success,
       fontVariant: [...AGROCHORD_TYPOGRAPHY.tabularNums],
     },
+    capDeltaNegative: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs + 1,
+      lineHeight: AGROCHORD_TYPOGRAPHY.lineHeights.xs,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.semibold,
+      color: colors.error,
+      fontVariant: [...AGROCHORD_TYPOGRAPHY.tabularNums],
+    },
     rightColumn: {
       alignItems: 'flex-end' as const,
       gap: AGROCHORD_SPACING.xxs,
@@ -93,7 +100,12 @@ export function MarketCapCard({ summary }: MarketCapCardProps) {
   const { colors } = useAppTheme();
   const capStyles = useThemedStyles(createMarketCapStyles);
 
-  const maxValue = Math.max(...summary.barSeries, 1);
+  const hasChange = summary.changePercent !== 0;
+  const isPositive = summary.changePercent > 0;
+  const hasChartData =
+    summary.barSeries.length > 0 &&
+    summary.barSeries.some((barValue) => barValue > 0);
+  const maxValue = hasChartData ? Math.max(...summary.barSeries, 1) : 1;
   const barCount = summary.barSeries.length;
   const barGap = 4;
   const barWidth =
@@ -110,9 +122,17 @@ export function MarketCapCard({ summary }: MarketCapCardProps) {
             <Text selectable style={capStyles.capAmount}>
               {summary.totalCapLabel}
             </Text>
-            <Text style={capStyles.capDelta}>
-              ▲ +{summary.changePercent.toFixed(1)}%
-            </Text>
+            {hasChange ? (
+              <Text
+                style={
+                  isPositive ? capStyles.capDelta : capStyles.capDeltaNegative
+                }
+              >
+                {isPositive
+                  ? `▲ +${summary.changePercent.toFixed(1)}%`
+                  : `▼ ${summary.changePercent.toFixed(1)}%`}
+              </Text>
+            ) : null}
           </View>
 
           <View style={capStyles.rightColumn}>
@@ -122,35 +142,37 @@ export function MarketCapCard({ summary }: MarketCapCardProps) {
               </Text>
             </View>
 
-            <Svg
-              width={CHART_WIDTH}
-              height={CHART_HEIGHT}
-              viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
-            >
-              {summary.barSeries.map((barValue, index) => {
-                const normalizedHeight = Math.max(
-                  (barValue / maxValue) * (CHART_HEIGHT - 4),
-                  6,
-                );
-                const coordinateX = index * (barWidth + barGap);
-                const coordinateY = CHART_HEIGHT - normalizedHeight;
-                const opacity =
-                  0.42 + (index / Math.max(barCount - 1, 1)) * 0.58;
+            {hasChartData ? (
+              <Svg
+                width={CHART_WIDTH}
+                height={CHART_HEIGHT}
+                viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
+              >
+                {summary.barSeries.map((barValue, index) => {
+                  const normalizedHeight = Math.max(
+                    (barValue / maxValue) * (CHART_HEIGHT - 4),
+                    6,
+                  );
+                  const coordinateX = index * (barWidth + barGap);
+                  const coordinateY = CHART_HEIGHT - normalizedHeight;
+                  const opacity =
+                    0.42 + (index / Math.max(barCount - 1, 1)) * 0.58;
 
-                return (
-                  <Rect
-                    key={`${index}-${barValue}`}
-                    x={coordinateX}
-                    y={coordinateY}
-                    width={barWidth}
-                    height={normalizedHeight}
-                    rx={2}
-                    fill={colors.success}
-                    fillOpacity={opacity}
-                  />
-                );
-              })}
-            </Svg>
+                  return (
+                    <Rect
+                      key={`${index}-${barValue}`}
+                      x={coordinateX}
+                      y={coordinateY}
+                      width={barWidth}
+                      height={normalizedHeight}
+                      rx={2}
+                      fill={isPositive ? colors.success : colors.error}
+                      fillOpacity={opacity}
+                    />
+                  );
+                })}
+              </Svg>
+            ) : null}
           </View>
         </View>
       </View>

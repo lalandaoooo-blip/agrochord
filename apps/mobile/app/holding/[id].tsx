@@ -4,11 +4,12 @@ import {
   AGROCHORD_TYPOGRAPHY,
   type AgrochordThemeColors,
 } from '@agrochord/design-tokens';
-import { formatNaira } from '@agrochord/types';
+import { formatNaira, HoldingStatus } from '@agrochord/types';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
+  ArrowDown,
   ArrowRight,
   ArrowUp,
   CheckCircle2,
@@ -18,7 +19,7 @@ import {
   Sprout,
 } from 'lucide-react-native';
 import { Fragment } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { HoldingDetailTopBar } from '@/components/portfolio/holding-detail-top-bar';
 import { HoldingInvestmentDetailsCard } from '@/components/portfolio/holding-investment-details-card';
@@ -124,6 +125,13 @@ function createHoldingDetailScreenStyles(colors: AgrochordThemeColors) {
       lineHeight: 16,
       fontWeight: AGROCHORD_TYPOGRAPHY.weights.semibold,
       color: colors.success,
+      fontVariant: [...AGROCHORD_TYPOGRAPHY.tabularNums],
+    },
+    deltaNegative: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs + 1,
+      lineHeight: 16,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.semibold,
+      color: colors.error,
       fontVariant: [...AGROCHORD_TYPOGRAPHY.tabularNums],
     },
     metricsStrip: {
@@ -266,14 +274,39 @@ export default function HoldingDetailScreen() {
   const screenStyles = useThemedStyles(createHoldingDetailScreenStyles);
   const {
     holding,
+    rawHolding,
     selectedTimeframe,
     setSelectedTimeframe,
     activePerformance,
+    isCancellingListing,
+    cancelOpenListing,
   } = useHoldingDetail(id);
 
   const isReady = holding.status === 'Ready';
   const isLossEvent = holding.status === 'Loss Event';
   const isMinorDelay = holding.status === 'Minor Delay';
+  const isListed = rawHolding?.status === HoldingStatus.LISTED_FOR_SALE;
+  const isInFulfillment =
+    rawHolding?.status === HoldingStatus.PROCESSING_REQUESTED ||
+    rawHolding?.status === HoldingStatus.DELIVERY_REQUESTED;
+  const isClosed =
+    rawHolding?.status === HoldingStatus.SOLD ||
+    rawHolding?.status === HoldingStatus.DELIVERED;
+
+  const handleCancelListing = async () => {
+    try {
+      await cancelOpenListing();
+      Alert.alert(
+        'Listing Cancelled',
+        'Your remaining units have been returned to matured status.',
+      );
+    } catch (error) {
+      Alert.alert(
+        'Unable to Cancel',
+        error instanceof Error ? error.message : 'Could not cancel listing.',
+      );
+    }
+  };
 
   return (
     <View style={screenStyles.screenContainer}>
@@ -327,16 +360,33 @@ export default function HoldingDetailScreen() {
                 <Text selectable style={screenStyles.priceValue}>
                   {formatNaira(holding.currentValueKobo).replace('.00', '')}
                 </Text>
-                <View style={screenStyles.deltaRow}>
-                  <ArrowUp
-                    color={colors.success}
-                    size={13}
-                    strokeWidth={2.6}
-                  />
-                  <Text style={screenStyles.deltaPositive}>
-                    +{holding.changePercent.toFixed(1)}%
-                  </Text>
-                </View>
+                {holding.changePercent !== 0 ? (
+                  <View style={screenStyles.deltaRow}>
+                    {holding.changePercent > 0 ? (
+                      <ArrowUp
+                        color={colors.success}
+                        size={13}
+                        strokeWidth={2.6}
+                      />
+                    ) : (
+                      <ArrowDown
+                        color={colors.error}
+                        size={13}
+                        strokeWidth={2.6}
+                      />
+                    )}
+                    <Text
+                      style={
+                        holding.changePercent > 0
+                          ? screenStyles.deltaPositive
+                          : screenStyles.deltaNegative
+                      }
+                    >
+                      {holding.changePercent > 0 ? '+' : ''}
+                      {holding.changePercent.toFixed(1)}%
+                    </Text>
+                  </View>
+                ) : null}
               </View>
             </View>
 
@@ -445,43 +495,82 @@ export default function HoldingDetailScreen() {
         </ScrollView>
 
         <SafeAreaView edges={['bottom']} style={screenStyles.bottomBarSafeArea}>
-          {isReady ? (
+          {isListed ? (
+            <Pressable
+              disabled={isCancellingListing}
+              onPress={handleCancelListing}
+              style={screenStyles.sellButton}
+            >
+              <Text style={screenStyles.sellButtonText}>
+                {isCancellingListing ? 'Cancelling...' : 'Cancel Open Listing'}
+              </Text>
+            </Pressable>
+          ) : isInFulfillment ? (
             <Pressable
               onPress={() =>
                 router.push({
-                  pathname: '/process/[id]',
-                  params: { id: holding.id },
+                  pathname: '/process/status/[id]',
+                  params: {
+                    id: holding.id,
+                    product:
+                      rawHolding?.latestFulfillmentOrder?.optionLabel ??
+                      'Fulfillment Order',
+                  },
                 })
               }
-              style={screenStyles.secondaryActionButton}
+              style={screenStyles.sellButton}
             >
-              <Text style={screenStyles.secondaryActionButtonText}>
-                Process Before Selling
-              </Text>
+              <Text style={screenStyles.sellButtonText}>Track Fulfillment</Text>
             </Pressable>
-          ) : null}
+          ) : isClosed ? (
+            <View style={screenStyles.secondaryActionButton}>
+              <Text style={screenStyles.secondaryActionButtonText}>
+                {rawHolding?.status === HoldingStatus.SOLD
+                  ? 'Holding Sold'
+                  : 'Delivered'}
+              </Text>
+            </View>
+          ) : (
+            <>
+              {isReady ? (
+                <Pressable
+                  onPress={() =>
+                    router.push({
+                      pathname: '/process/[id]',
+                      params: { id: holding.id },
+                    })
+                  }
+                  style={screenStyles.secondaryActionButton}
+                >
+                  <Text style={screenStyles.secondaryActionButtonText}>
+                    Process Before Selling
+                  </Text>
+                </Pressable>
+              ) : null}
 
-          <Pressable
-            disabled={isLossEvent}
-            onPress={() =>
-              router.push({
-                pathname: '/sell/[id]',
-                params: { id: holding.id },
-              })
-            }
-            style={[
-              screenStyles.sellButton,
-              isLossEvent ? screenStyles.sellButtonDisabled : null,
-            ]}
-          >
-            <Text style={screenStyles.sellButtonText}>
-              {isLossEvent
-                ? 'Refund in Progress'
-                : isReady
-                  ? 'Sell or Fulfill'
-                  : 'Sell Early'}
-            </Text>
-          </Pressable>
+              <Pressable
+                disabled={isLossEvent}
+                onPress={() =>
+                  router.push({
+                    pathname: '/sell/[id]',
+                    params: { id: holding.id },
+                  })
+                }
+                style={[
+                  screenStyles.sellButton,
+                  isLossEvent ? screenStyles.sellButtonDisabled : null,
+                ]}
+              >
+                <Text style={screenStyles.sellButtonText}>
+                  {isLossEvent
+                    ? 'Refund in Progress'
+                    : isReady
+                      ? 'Sell or Fulfill'
+                      : 'Sell'}
+                </Text>
+              </Pressable>
+            </>
+          )}
         </SafeAreaView>
       </View>
     </View>

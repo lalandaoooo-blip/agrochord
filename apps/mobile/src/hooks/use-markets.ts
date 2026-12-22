@@ -1,18 +1,22 @@
-import type {
-  MarketAssetCategory,
-  MarketAssetRow,
-  MarketAssetSubcategory,
-  MarketCategoryTab,
-  MarketRiskLevel,
-  MarketSortOption,
+import {
+  formatNaira,
+  type MarketAssetCategory,
+  type MarketAssetRow,
+  type MarketAssetSubcategory,
+  type MarketCapSummary,
+  type MarketCategoryTab,
+  type MarketRiskLevel,
+  type MarketSortOption,
 } from '@agrochord/types';
+import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import {
-  MARKET_CAP_SUMMARY,
-  MARKET_CATALOG_ASSETS,
   MARKET_CATEGORY_TABS,
   SUBCATEGORIES_BY_CATEGORY,
 } from '@/data/market-catalog';
+import { AGROCHORD_QUERY_KEYS } from '@/hooks/use-live-queries';
+import { agrochordApiClient } from '@/services/api-client';
+import { mapCatalogAssetToMarketRow } from '@/utils/api-mappers';
 
 export { MARKET_CATEGORY_TABS };
 
@@ -82,6 +86,65 @@ export function useMarkets() {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
+  const assetsQuery = useQuery({
+    queryKey: AGROCHORD_QUERY_KEYS.assets,
+    queryFn: () => agrochordApiClient.getAssets({ limit: 50 }),
+  });
+
+  const liveAssets = useMemo<readonly MarketAssetRow[]>(
+    () => (assetsQuery.data?.items ?? []).map(mapCatalogAssetToMarketRow),
+    [assetsQuery.data],
+  );
+
+function formatCompactNaira(koboAmount: number): string {
+  if (koboAmount <= 0) {
+    return '₦0';
+  }
+  const nairaAmount = koboAmount / 100;
+  if (nairaAmount >= 1_000_000_000) {
+    return `₦${(nairaAmount / 1_000_000_000).toFixed(1).replace(/\.0$/, '')}B`;
+  }
+  if (nairaAmount >= 1_000_000) {
+    return `₦${(nairaAmount / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+  }
+  return formatNaira(koboAmount).replace('.00', '');
+}
+
+  const marketCapSummary = useMemo<MarketCapSummary>(() => {
+    const totalMarketCapKobo = assetsQuery.data?.summary.totalMarketCapKobo ?? 0;
+    if (totalMarketCapKobo <= 0) {
+      return {
+        totalCapLabel: '₦0',
+        changePercent: 0,
+        timeframeLabel: 'Live Market',
+        barSeries: [],
+      };
+    }
+
+    const avgChange =
+      liveAssets.length > 0
+        ? Number(
+            (
+              liveAssets.reduce((sum, asset) => sum + asset.changePercent, 0) /
+              liveAssets.length
+            ).toFixed(1),
+          )
+        : 0;
+    const barSeries =
+      avgChange !== 0 && liveAssets.length > 0
+        ? liveAssets
+            .slice(0, 8)
+            .map((asset) => Math.max(0, asset.changePercent + 10))
+        : [];
+
+    return {
+      totalCapLabel: formatCompactNaira(totalMarketCapKobo),
+      changePercent: avgChange,
+      timeframeLabel: 'Live Market',
+      barSeries,
+    };
+  }, [assetsQuery.data, liveAssets]);
+
   const setSelectedCategory = (nextCategory: MarketCategoryTab) => {
     setSelectedCategoryState(nextCategory);
     if (nextCategory === 'All') {
@@ -115,7 +178,7 @@ export function useMarkets() {
       return candidateSubcategories
         .map((subcategory) => ({
           subcategory,
-          count: MARKET_CATALOG_ASSETS.filter(
+          count: liveAssets.filter(
             (asset) =>
               asset.subcategory === subcategory &&
               (selectedCategory === 'All' ||
@@ -124,7 +187,7 @@ export function useMarkets() {
         }))
         .filter((entry) => entry.count > 0);
     },
-    [selectedCategory],
+    [liveAssets, selectedCategory],
   );
 
   const toggleSearch = () => {
@@ -153,7 +216,7 @@ export function useMarkets() {
   const filteredAssets = useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLowerCase();
 
-    const matchedAssets = MARKET_CATALOG_ASSETS.filter((asset) => {
+    const matchedAssets = liveAssets.filter((asset) => {
       const matchesCategory =
         selectedCategory === 'All' || asset.category === selectedCategory;
 
@@ -210,6 +273,7 @@ export function useMarkets() {
 
     return sortedAssets;
   }, [
+    liveAssets,
     selectedCategory,
     selectedRiskLevel,
     selectedSubcategory,
@@ -277,7 +341,7 @@ export function useMarkets() {
     (sortOption !== 'featured' ? 1 : 0);
 
   return {
-    marketCap: MARKET_CAP_SUMMARY,
+    marketCap: marketCapSummary,
     selectedCategory,
     setSelectedCategory,
     selectedSubcategory,

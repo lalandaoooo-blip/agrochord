@@ -7,7 +7,7 @@ import {
 } from '@agrochord/design-tokens';
 import type { ShopCategory, ShopProduct } from '@agrochord/types';
 import { FlashList } from '@shopify/flash-list';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import {
   ChevronLeft,
   ChevronRight,
@@ -220,6 +220,14 @@ export default function ShopHomeScreen() {
   const userListings = useShopStore((state) => state.userListings);
   const cartItems = useShopStore((state) => state.cartItems);
   const addToCart = useShopStore((state) => state.addToCart);
+  const refreshProducts = useShopStore((state) => state.refreshProducts);
+  const refreshMyListings = useShopStore((state) => state.refreshMyListings);
+
+  useFocusEffect(
+    useCallback(() => {
+      void Promise.all([refreshProducts(), refreshMyListings()]);
+    }, [refreshMyListings, refreshProducts]),
+  );
 
   const [selectedCategory, setSelectedCategory] = useState<ShopCategory>('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -463,9 +471,15 @@ export default function ShopHomeScreen() {
             )}
             ListEmptyComponent={
               <View style={styles.emptyStateWrap}>
-                <Text style={styles.emptyStateTitle}>No produce found</Text>
+                <Text style={styles.emptyStateTitle}>
+                  {products.length === 0
+                    ? 'Nothing listed in the Shop yet'
+                    : 'No produce found'}
+                </Text>
                 <Text style={styles.emptyStateSubtitle}>
-                  Try switching category filters or searching with another term.
+                  {products.length === 0
+                    ? 'Produce listed by sellers will appear here. Tap Sell on Agrochord above to post the first item.'
+                    : 'Try switching category filters or searching with another term.'}
                 </Text>
               </View>
             }

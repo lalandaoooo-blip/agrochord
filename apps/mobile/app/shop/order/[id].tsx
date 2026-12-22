@@ -6,8 +6,9 @@ import {
   type AgrochordThemeColors,
   type ResolvedTheme,
 } from '@agrochord/design-tokens';
+import { ShopOrderLifecycleStatus } from '@agrochord/types';
 import { Image } from 'expo-image';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import {
   Calendar,
   Check,
@@ -16,13 +17,10 @@ import {
   Phone,
   X,
 } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { Alert, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  DEFAULT_FALLBACK_PRODUCT,
-  resolveShopImage,
-} from '@/data/shop-catalog';
+import { resolveShopImage } from '@/data/shop-catalog';
 import { useAppTheme, useThemedStyles } from '@/hooks/use-app-theme';
 import { useShopStore } from '@/stores/use-shop-store';
 import { formatShopNaira } from '@/utils/format-shop-price';
@@ -356,70 +354,107 @@ export default function ShopTrackOrderScreen() {
   const styles = useThemedStyles(createTrackOrderStyles);
 
   const orders = useShopStore((state) => state.orders);
+  const orderStatusById = useShopStore((state) => state.orderStatusById);
+  const fetchOrderDetail = useShopStore((state) => state.fetchOrderDetail);
+  const confirmOrderDelivery = useShopStore(
+    (state) => state.confirmOrderDelivery,
+  );
+  const cancelOrder = useShopStore((state) => state.cancelOrder);
   const [contactVisible, setContactVisible] = useState(false);
+  const [isMutatingOrder, setIsMutatingOrder] = useState(false);
 
-  const order = useMemo(() => {
-    const matched = orders.find((entry) => entry.id === id);
-    if (matched) {
-      return matched;
+  const targetOrderId = typeof id === 'string' ? id : '';
+
+  useFocusEffect(
+    useCallback(() => {
+      if (targetOrderId) {
+        void fetchOrderDetail(targetOrderId);
+      }
+    }, [fetchOrderDetail, targetOrderId]),
+  );
+
+  const order = useMemo(
+    () => orders.find((entry) => entry.id === targetOrderId) ?? null,
+    [orders, targetOrderId],
+  );
+
+  if (!order) {
+    return (
+      <View style={styles.screenContainer}>
+        <SafeAreaView edges={['top']} style={styles.topSafeArea}>
+          <View style={styles.headerBar}>
+            <Pressable
+              onPress={() => router.back()}
+              style={styles.backButton}
+              hitSlop={8}
+              accessibilityLabel="Back"
+            >
+              <ChevronLeft
+                color={colors.textPrimary}
+                size={22}
+                strokeWidth={2.2}
+              />
+            </Pressable>
+            <Text style={styles.headerTitle}>Track Order</Text>
+            <View style={styles.headerSpacer} />
+          </View>
+        </SafeAreaView>
+      </View>
+    );
+  }
+
+  const lifecycleStatus = orderStatusById[order.id];
+  const canConfirmDelivery =
+    lifecycleStatus === ShopOrderLifecycleStatus.PLACED ||
+    lifecycleStatus === ShopOrderLifecycleStatus.PACKED ||
+    lifecycleStatus === ShopOrderLifecycleStatus.IN_TRANSIT;
+  const canCancelOrder =
+    lifecycleStatus === ShopOrderLifecycleStatus.PLACED ||
+    lifecycleStatus === ShopOrderLifecycleStatus.PACKED;
+
+  const handleConfirmDelivery = async () => {
+    if (isMutatingOrder) {
+      return;
     }
-    if (orders[0]) {
-      return orders[0];
+    setIsMutatingOrder(true);
+    try {
+      await confirmOrderDelivery(order.id);
+      Alert.alert(
+        'Delivery Confirmed',
+        'Thank you! Seller funds have been released from escrow.',
+      );
+    } catch (error) {
+      Alert.alert(
+        'Unable to Confirm',
+        error instanceof Error
+          ? error.message
+          : 'Could not confirm order delivery.',
+      );
+    } finally {
+      setIsMutatingOrder(false);
     }
-    return {
-      id: 'ag-2041',
-      referenceCode: 'AG-2041',
-      items: [
-        {
-          productId: DEFAULT_FALLBACK_PRODUCT.id,
-          name: DEFAULT_FALLBACK_PRODUCT.name,
-          packLabel: DEFAULT_FALLBACK_PRODUCT.packLabel,
-          quantity: 1,
-          unitPriceKobo: DEFAULT_FALLBACK_PRODUCT.priceKobo,
-          imageKey: DEFAULT_FALLBACK_PRODUCT.imageKey,
-        },
-      ],
-      subtotalKobo: 450_000,
-      deliveryFeeKobo: 100_000,
-      totalKobo: 550_000,
-      deliveryOption: 'standard' as const,
-      paymentMethod: 'wallet' as const,
-      paymentMethodLabel: 'Agrochord Wallet',
-      transactionDateLabel: 'Apr 15, 2025 · 9:41 AM',
-      arrivalBannerLabel: 'Arriving Tomorrow',
-      deliveryAddress: {
-        street: '12 Farm Road, Enugu',
-        region: 'Enugu State, Nigeria',
-      },
-      seller: DEFAULT_FALLBACK_PRODUCT.seller,
-      stages: [
-        {
-          key: 'placed' as const,
-          title: 'Order Placed',
-          subtitle: 'Apr 15, 2025 · 9:41 AM',
-          state: 'completed' as const,
-        },
-        {
-          key: 'packed' as const,
-          title: 'Packed at the Farm',
-          subtitle: 'Quality inspected and sealed',
-          state: 'completed' as const,
-        },
-        {
-          key: 'transit' as const,
-          title: 'On the Way',
-          subtitle: 'In transit',
-          state: 'current' as const,
-        },
-        {
-          key: 'delivered' as const,
-          title: 'Delivered',
-          subtitle: 'Expected tomorrow',
-          state: 'upcoming' as const,
-        },
-      ],
-    };
-  }, [id, orders]);
+  };
+
+  const handleCancelOrder = async () => {
+    if (isMutatingOrder) {
+      return;
+    }
+    setIsMutatingOrder(true);
+    try {
+      await cancelOrder(order.id);
+      Alert.alert(
+        'Order Cancelled',
+        'Your payment has been refunded to your wallet and stock was restored.',
+      );
+    } catch (error) {
+      Alert.alert(
+        'Unable to Cancel',
+        error instanceof Error ? error.message : 'Could not cancel this order.',
+      );
+    } finally {
+      setIsMutatingOrder(false);
+    }
+  };
 
   return (
     <View style={styles.screenContainer}>
@@ -570,6 +605,34 @@ export default function ShopTrackOrderScreen() {
             ))}
           </View>
         </View>
+
+        {canConfirmDelivery || canCancelOrder ? (
+          <View style={styles.sectionBlock}>
+            {canConfirmDelivery ? (
+              <Pressable
+                disabled={isMutatingOrder}
+                onPress={handleConfirmDelivery}
+                style={styles.modalCloseButton}
+              >
+                <Text style={styles.modalCloseText}>
+                  {isMutatingOrder ? 'Updating...' : 'Confirm Delivery'}
+                </Text>
+              </Pressable>
+            ) : null}
+
+            {canCancelOrder ? (
+              <Pressable
+                disabled={isMutatingOrder}
+                onPress={handleCancelOrder}
+                style={styles.contactButton}
+              >
+                <Text style={styles.contactButtonText}>
+                  Cancel & Refund to Wallet
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
       </ScrollView>
 
       <Modal

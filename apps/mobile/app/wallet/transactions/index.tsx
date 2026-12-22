@@ -9,7 +9,7 @@ import type {
   WalletTransactionFilter,
 } from '@agrochord/types';
 import { FlashList } from '@shopify/flash-list';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { ChevronLeft, Search, X } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import {
@@ -150,6 +150,15 @@ export default function WalletTransactionsScreen() {
   const styles = useThemedStyles(createTransactionsStyles);
 
   const transactions = useWalletStore((state) => state.transactions);
+  const refreshTransactions = useWalletStore(
+    (state) => state.refreshTransactions,
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      void refreshTransactions();
+    }, [refreshTransactions]),
+  );
 
   const [selectedFilter, setSelectedFilter] =
     useState<WalletTransactionFilter>('All');

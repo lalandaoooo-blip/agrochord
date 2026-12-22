@@ -351,7 +351,7 @@ export default function AssetDetailsScreen() {
                   <Text style={detailStyles.deltaPositive}>
                     {asset.treesPerUnit} Mature Trees
                   </Text>
-                ) : (
+                ) : activeSeries.changePercent !== 0 ? (
                   <Text
                     style={
                       isPositive
@@ -362,7 +362,7 @@ export default function AssetDetailsScreen() {
                     {isPositive ? '▲ +' : '▼ '}
                     {activeSeries.changePercent.toFixed(1)}%
                   </Text>
-                )}
+                ) : null}
               </View>
             </View>
 

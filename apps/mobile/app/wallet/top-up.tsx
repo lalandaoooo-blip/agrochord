@@ -8,16 +8,15 @@ import {
 import type { WalletTopUpMethod } from '@agrochord/types';
 import { useRouter } from 'expo-router';
 import {
-  Check,
   ChevronLeft,
-  Copy,
   CreditCard,
   Info,
   Landmark,
   Smartphone,
 } from 'lucide-react-native';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -28,9 +27,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { WALLET_VIRTUAL_ACCOUNT } from '@/data/wallet-seed';
 import { useAppTheme, useThemedStyles } from '@/hooks/use-app-theme';
-import { useWalletStore } from '@/stores/use-wallet-store';
 import { formatShopNaira } from '@/utils/format-shop-price';
 
 const QUICK_TOP_UP_AMOUNTS = [5_000, 10_000, 25_000, 50_000] as const;
@@ -321,21 +318,9 @@ export default function WalletTopUpScreen() {
   const { colors } = useAppTheme();
   const styles = useThemedStyles(createTopUpStyles);
 
-  const topUpWallet = useWalletStore((state) => state.topUpWallet);
-
   const [amountInputText, setAmountInputText] = useState('10000');
   const [selectedMethod, setSelectedMethod] =
     useState<WalletTopUpMethod>('bank_transfer');
-  const [hasCopiedCode, setHasCopiedCode] = useState(false);
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (copyTimerRef.current) {
-        clearTimeout(copyTimerRef.current);
-      }
-    };
-  }, []);
 
   const parsedAmountNaira = useMemo(() => {
     const digitsOnly = amountInputText.replace(/[^0-9]/g, '');
@@ -345,34 +330,15 @@ export default function WalletTopUpScreen() {
   const amountKobo = parsedAmountNaira * 100;
   const canContinue = amountKobo > 0;
 
-  const triggerCopyFeedback = () => {
-    if (copyTimerRef.current) {
-      clearTimeout(copyTimerRef.current);
-    }
-    setHasCopiedCode(true);
-    copyTimerRef.current = setTimeout(() => {
-      copyTimerRef.current = null;
-      setHasCopiedCode(false);
-    }, 1800);
-  };
-
   const handleContinue = () => {
     if (!canContinue) {
       return;
     }
-    const createdTransaction = topUpWallet({
-      amountKobo,
-      method: selectedMethod,
-    });
-    if (createdTransaction) {
-      router.replace({
-        pathname: '/wallet/transactions/[id]',
-        params: { id: createdTransaction.id },
-      });
-    }
+    Alert.alert(
+      'Paystack Funding Coming Next',
+      'Live card, bank transfer, and USSD wallet funding will be enabled once Paystack is connected. Every test account starts with ₦1,000,000 automatically.',
+    );
   };
-
-  const ussdDialCode = `*945*000*${Math.max(100, parsedAmountNaira)}#`;
 
   return (
     <View style={styles.screenContainer}>
@@ -549,49 +515,16 @@ export default function WalletTopUpScreen() {
               <View style={styles.instructionsHeader}>
                 <Landmark color={colors.textPrimary} size={18} strokeWidth={2} />
                 <Text style={styles.instructionsTitle}>
-                  Bank transfer instructions
+                  Paystack virtual account
                 </Text>
-              </View>
-
-              <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Account name</Text>
-                <Text style={styles.detailValue}>
-                  {WALLET_VIRTUAL_ACCOUNT.accountName}
-                </Text>
-              </View>
-
-              <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Bank</Text>
-                <Text style={styles.detailValue}>
-                  {WALLET_VIRTUAL_ACCOUNT.bankName}
-                </Text>
-              </View>
-
-              <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Account number</Text>
-                <Pressable
-                  onPress={triggerCopyFeedback}
-                  style={styles.copyValueRow}
-                  hitSlop={6}
-                >
-                  <Text selectable style={styles.detailValue}>
-                    {WALLET_VIRTUAL_ACCOUNT.accountNumber}
-                  </Text>
-                  {hasCopiedCode ? (
-                    <View style={styles.copiedPill}>
-                      <Check color={colors.success} size={12} strokeWidth={2.6} />
-                      <Text style={styles.copiedText}>Copied</Text>
-                    </View>
-                  ) : (
-                    <Copy color={colors.textSecondary} size={16} />
-                  )}
-                </Pressable>
               </View>
 
               <View style={styles.narrationNote}>
                 <Info color={colors.textSecondary} size={16} />
                 <Text style={styles.narrationNoteText}>
-                  Use your wallet reference as the transfer narration.
+                  Dedicated virtual account details will appear here once
+                  Paystack funding is connected. For testing right now, your
+                  wallet starts with ₦1,000,000.
                 </Text>
               </View>
             </View>
@@ -608,8 +541,8 @@ export default function WalletTopUpScreen() {
                 </Text>
               </View>
               <Text style={styles.narrationNoteText}>
-                Mastercard, Visa, and Verve cards are supported. Your Agrochord
-                wallet is credited immediately after authorization.
+                Mastercard, Visa, and Verve payments will open in Paystack
+                checkout once payment integration is connected.
               </Text>
             </View>
           ) : (
@@ -620,28 +553,12 @@ export default function WalletTopUpScreen() {
                   size={18}
                   strokeWidth={2}
                 />
-                <Text style={styles.instructionsTitle}>USSD dial code</Text>
+                <Text style={styles.instructionsTitle}>USSD payment</Text>
               </View>
-              <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Dial on your phone</Text>
-                <Pressable
-                  onPress={triggerCopyFeedback}
-                  style={styles.copyValueRow}
-                  hitSlop={6}
-                >
-                  <Text selectable style={styles.detailValue}>
-                    {ussdDialCode}
-                  </Text>
-                  {hasCopiedCode ? (
-                    <View style={styles.copiedPill}>
-                      <Check color={colors.success} size={12} strokeWidth={2.6} />
-                      <Text style={styles.copiedText}>Copied</Text>
-                    </View>
-                  ) : (
-                    <Copy color={colors.textSecondary} size={16} />
-                  )}
-                </Pressable>
-              </View>
+              <Text style={styles.narrationNoteText}>
+                Your bank USSD code will be generated by Paystack once live
+                funding is enabled.
+              </Text>
             </View>
           )}
         </ScrollView>

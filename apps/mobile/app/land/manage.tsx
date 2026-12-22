@@ -6,15 +6,19 @@ import {
   type AgrochordThemeColors,
 } from '@agrochord/design-tokens';
 import { formatNaira } from '@agrochord/types';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { AlertTriangle, ArrowLeft } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Pressable, Switch, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MOCK_ACTIVE_LAND_PLOT } from '@/data/mock-portfolio';
 import { useAppTheme, useThemedStyles } from '@/hooks/use-app-theme';
-import { useSettingsStore } from '@/stores/use-settings-store';
+import {
+  AGROCHORD_QUERY_KEYS,
+  invalidateAgrochordQueries,
+} from '@/hooks/use-live-queries';
+import { agrochordApiClient } from '@/services/api-client';
 
 interface PlotPlanTier {
   id: 'land-starter' | 'land-standard' | 'land-large';
@@ -183,10 +187,16 @@ function createManagePlotStyles(colors: AgrochordThemeColors) {
       paddingVertical: AGROCHORD_SPACING.sm + 2,
       alignItems: 'center' as const,
     },
+    addCropButtonDisabled: {
+      backgroundColor: colors.surfaceSecondary,
+    },
     addCropText: {
       fontSize: AGROCHORD_TYPOGRAPHY.sizes.sm + 1,
       fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
       color: colors.textOnPrimary,
+    },
+    addCropTextDisabled: {
+      color: colors.textSecondary,
     },
     planCard: {
       backgroundColor: colors.surface,
@@ -255,27 +265,66 @@ function createManagePlotStyles(colors: AgrochordThemeColors) {
 
 export default function ManageLandPlotScreen() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { colors } = useAppTheme();
   const plotStyles = useThemedStyles(createManagePlotStyles);
-  const activePlanId = useSettingsStore((state) => state.activeLandPlanId);
   const [downgradeWarning, setDowngradeWarning] = useState<string | null>(null);
+  const [isTogglingRenew, setIsTogglingRenew] = useState(false);
 
-  const activeTier =
-    PLOT_PLAN_TIERS.find((tier) => tier.id === activePlanId) ??
-    PLOT_PLAN_TIERS[1]!;
-  const usedLandUnits = MOCK_ACTIVE_LAND_PLOT.usedLandUnits;
-  const freeLandUnits = Math.max(0, activeTier.capacityUnits - usedLandUnits);
-  const usagePercent = Math.min(
-    100,
-    Math.round((usedLandUnits / activeTier.capacityUnits) * 100),
-  );
+  const plansQuery = useQuery({
+    queryKey: AGROCHORD_QUERY_KEYS.landPlans,
+    queryFn: () => agrochordApiClient.getLandPlans(),
+  });
+
+  const subscriptionsQuery = useQuery({
+    queryKey: AGROCHORD_QUERY_KEYS.landSubscriptions,
+    queryFn: () => agrochordApiClient.getMyLandSubscriptions(),
+  });
+
+  const activeSubscription = subscriptionsQuery.data?.activeSubscription ?? null;
+  const planTiers: readonly PlotPlanTier[] = (plansQuery.data ?? []).length > 0
+    ? plansQuery.data!.map((plan) => ({
+        id: plan.slug as PlotPlanTier['id'],
+        name: plan.name.replace(' Plot', ''),
+        areaSqm: plan.areaSqm,
+        capacityUnits: plan.totalCapacityUnits,
+        priceKobo: plan.priceKobo,
+      }))
+    : PLOT_PLAN_TIERS;
+
+  const activeTier = activeSubscription
+    ? (planTiers.find((tier) => tier.id === activeSubscription.plan.slug) ?? {
+        id: activeSubscription.plan.slug as PlotPlanTier['id'],
+        name: activeSubscription.plan.name.replace(' Plot', ''),
+        areaSqm: activeSubscription.plan.areaSqm,
+        capacityUnits: activeSubscription.totalCapacityUnits,
+        priceKobo: activeSubscription.plan.priceKobo,
+      })
+    : null;
+  const usedLandUnits = activeSubscription?.usedCapacityUnits ?? 0;
+  const totalLandUnits = activeSubscription?.totalCapacityUnits ?? 0;
+  const freeLandUnits = activeSubscription?.freeCapacityUnits ?? 0;
+  const usagePercent =
+    totalLandUnits > 0
+      ? Math.min(100, Math.round((usedLandUnits / totalLandUnits) * 100))
+      : 0;
+
+  const renewalDateLabel = activeSubscription
+    ? new Date(activeSubscription.expiresAt).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      })
+    : 'Not subscribed';
+
+  const cropsOnPlot = activeSubscription?.allocatedHoldings ?? [];
 
   const handleSelectPlanTier = (tier: PlotPlanTier) => {
-    if (tier.id === activeTier.id) {
+    if (activeTier && tier.id === activeTier.id) {
       return;
     }
 
-    if (tier.capacityUnits < usedLandUnits) {
+    if (activeSubscription && tier.capacityUnits < usedLandUnits) {
       setDowngradeWarning(
         `Cannot switch to ${tier.name} (${tier.capacityUnits} LU) while ${usedLandUnits} LU is actively planted.`,
       );
@@ -289,6 +338,28 @@ export default function ManageLandPlotScreen() {
     });
   };
 
+  const handleToggleAutoRenew = async (nextAutoRenew: boolean) => {
+    if (!activeSubscription || isTogglingRenew) {
+      return;
+    }
+    setIsTogglingRenew(true);
+    try {
+      await agrochordApiClient.updateLandSubscription({
+        autoRenew: nextAutoRenew,
+      });
+      await invalidateAgrochordQueries(queryClient);
+    } catch (error) {
+      Alert.alert(
+        'Unable to Update',
+        error instanceof Error
+          ? error.message
+          : 'Could not update auto-renew preference',
+      );
+    } finally {
+      setIsTogglingRenew(false);
+    }
+  };
+
   return (
     <View style={plotStyles.screenContainer}>
       <StatusBar style="light" />
@@ -300,7 +371,7 @@ export default function ManageLandPlotScreen() {
           >
             <ArrowLeft color={AGROCHORD_PALETTE.white} size={20} />
           </Pressable>
-          <Text style={plotStyles.topTitle}>My farm · Land plot</Text>
+          <Text style={plotStyles.topTitle}>My Farm · Land</Text>
           <View style={plotStyles.topSpacer} />
         </View>
       </SafeAreaView>
@@ -312,10 +383,14 @@ export default function ManageLandPlotScreen() {
         >
           <View style={plotStyles.heroCard}>
             <Text style={plotStyles.heroTopLabel}>
-              {activeTier.name} plot · {activeTier.areaSqm} sqm
+              {activeTier
+                ? `${activeTier.name} · ${activeTier.areaSqm} sqm`
+                : 'No active land yet'}
             </Text>
             <Text selectable style={plotStyles.heroCapacity}>
-              {usedLandUnits} of {activeTier.capacityUnits} land units
+              {activeSubscription
+                ? `${usedLandUnits} of ${totalLandUnits} land units`
+                : '0 of 0 land units'}
             </Text>
             <View style={plotStyles.progressTrack}>
               <View
@@ -330,53 +405,107 @@ export default function ManageLandPlotScreen() {
                 {freeLandUnits} units free
               </Text>
               <Text style={plotStyles.heroFooterText}>
-                Active · renews {MOCK_ACTIVE_LAND_PLOT.renewalDateLabel}
+                {activeSubscription
+                  ? `Active · renews ${renewalDateLabel}`
+                  : 'Subscribe to a plan below'}
               </Text>
             </View>
           </View>
 
-          <Text style={plotStyles.sectionTitle}>Growing on your plot</Text>
-
-          <View style={plotStyles.growingCard}>
-            {MOCK_ACTIVE_LAND_PLOT.cropsOnPlot.map((crop) => (
-              <Pressable
-                key={crop.holdingId}
-                onPress={() =>
-                  router.push({
-                    pathname: '/holding/[id]',
-                    params: { id: crop.holdingId },
-                  })
-                }
-              >
-                <View style={plotStyles.cropRow}>
-                  <Text style={plotStyles.cropName}>{crop.cropName}</Text>
-                  <Text style={plotStyles.cropUnits}>
-                    {crop.landUnits} units
-                  </Text>
-                </View>
-              </Pressable>
-            ))}
-
-            <View style={plotStyles.cropBarTrack}>
-              <View
-                style={[plotStyles.cropBarFill, { width: `${usagePercent}%` }]}
+          {activeSubscription ? (
+            <View style={plotStyles.planCard}>
+              <View>
+                <Text style={plotStyles.planName}>Auto-renew monthly</Text>
+                <Text style={plotStyles.planSpec}>
+                  Keep your land capacity active at renewal
+                </Text>
+              </View>
+              <Switch
+                value={activeSubscription.autoRenew}
+                disabled={isTogglingRenew}
+                onValueChange={handleToggleAutoRenew}
+                trackColor={{
+                  false: colors.border,
+                  true: colors.brandForest,
+                }}
+                thumbColor={AGROCHORD_PALETTE.white}
               />
             </View>
+          ) : null}
 
-            <Text style={plotStyles.cropHint}>
-              Mix seasonal crops to fill your free units, just like farmers do
-              on real land. Plantations do not consume your plot capacity.
-            </Text>
+          {activeSubscription ? (
+            <>
+              <Text style={plotStyles.sectionTitle}>Growing on your land</Text>
 
-            <Pressable
-              onPress={() => router.navigate('/(tabs)/markets')}
-              style={plotStyles.addCropButton}
-            >
-              <Text style={plotStyles.addCropText}>Add a crop</Text>
-            </Pressable>
-          </View>
+              <View style={plotStyles.growingCard}>
+                {cropsOnPlot.length === 0 ? (
+                  <Text style={plotStyles.cropHint}>
+                    No crops currently occupying your land units.
+                  </Text>
+                ) : (
+                  cropsOnPlot.map((crop) => (
+                    <Pressable
+                      key={crop.holdingId}
+                      onPress={() =>
+                        router.push({
+                          pathname: '/holding/[id]',
+                          params: { id: crop.holdingId },
+                        })
+                      }
+                    >
+                      <View style={plotStyles.cropRow}>
+                        <Text style={plotStyles.cropName}>
+                          {crop.assetName}
+                        </Text>
+                        <Text style={plotStyles.cropUnits}>
+                          {crop.allocatedLandUnits} units
+                        </Text>
+                      </View>
+                    </Pressable>
+                  ))
+                )}
 
-          <Text style={plotStyles.sectionTitle}>Plot plans</Text>
+                <View style={plotStyles.cropBarTrack}>
+                  <View
+                    style={[
+                      plotStyles.cropBarFill,
+                      { width: `${usagePercent}%` },
+                    ]}
+                  />
+                </View>
+
+                <Text style={plotStyles.cropHint}>
+                  Mix seasonal crops to fill your free units, just like farmers
+                  do on real land. Plantations do not consume your land
+                  capacity.
+                </Text>
+
+                <Pressable
+                  disabled={freeLandUnits <= 0}
+                  onPress={() => router.navigate('/(tabs)/markets')}
+                  style={[
+                    plotStyles.addCropButton,
+                    freeLandUnits <= 0
+                      ? plotStyles.addCropButtonDisabled
+                      : null,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      plotStyles.addCropText,
+                      freeLandUnits <= 0
+                        ? plotStyles.addCropTextDisabled
+                        : null,
+                    ]}
+                  >
+                    {freeLandUnits > 0 ? 'Add a crop' : 'No free land units'}
+                  </Text>
+                </Pressable>
+              </View>
+            </>
+          ) : null}
+
+          <Text style={plotStyles.sectionTitle}>Land plans</Text>
 
           {downgradeWarning ? (
             <View style={plotStyles.warnBanner}>
@@ -385,13 +514,15 @@ export default function ManageLandPlotScreen() {
             </View>
           ) : null}
 
-          {PLOT_PLAN_TIERS.map((tier) => {
-            const isCurrent = tier.id === activeTier.id;
+          {planTiers.map((tier) => {
+            const isCurrent = Boolean(activeTier && tier.id === activeTier.id);
             const actionLabel = isCurrent
               ? 'Your plan'
-              : tier.capacityUnits > activeTier.capacityUnits
-                ? 'Upgrade'
-                : 'Downgrade';
+              : !activeTier
+                ? 'Subscribe'
+                : tier.capacityUnits > activeTier.capacityUnits
+                  ? 'Upgrade'
+                  : 'Downgrade';
 
             return (
               <Pressable
@@ -421,9 +552,8 @@ export default function ManageLandPlotScreen() {
 
           <View style={plotStyles.graceBanner}>
             <Text style={plotStyles.graceText}>
-              Missed a payment? You have {MOCK_ACTIVE_LAND_PLOT.graceDays} days
-              before your plot is reassigned. Reminders are sent on day 50, 55,
-              and 58.
+              Missed a payment? You have 10 days before your land is
+              reassigned. Reminders are sent before expiry.
             </Text>
           </View>
         </ScrollView>

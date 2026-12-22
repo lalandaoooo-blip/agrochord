@@ -26,9 +26,10 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { INITIAL_WALLET_TRANSACTIONS } from '@/data/wallet-seed';
+import { agrochordApiClient } from '@/services/api-client';
 import { useAppTheme, useThemedStyles } from '@/hooks/use-app-theme';
 import { useWalletStore } from '@/stores/use-wallet-store';
+import { mapWalletLedgerTxToUi } from '@/utils/api-mappers';
 import { formatShopNaira } from '@/utils/format-shop-price';
 
 function createTransactionDetailsStyles(
@@ -324,9 +325,31 @@ export default function WalletTransactionDetailsScreen() {
   const styles = useThemedStyles(createTransactionDetailsStyles);
 
   const transactions = useWalletStore((state) => state.transactions);
+  const [fetchedTransaction, setFetchedTransaction] = useState<ReturnType<
+    typeof mapWalletLedgerTxToUi
+  > | null>(null);
   const [hasCopiedRef, setHasCopiedRef] = useState(false);
   const [supportModalVisible, setSupportModalVisible] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    if (!id || transactions.some((entry) => entry.id === id)) {
+      return undefined;
+    }
+    void agrochordApiClient
+      .getWalletTransactionById(id)
+      .then((tx) => {
+        if (isMounted) {
+          setFetchedTransaction(mapWalletLedgerTxToUi(tx));
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      isMounted = false;
+    };
+  }, [id, transactions]);
 
   useEffect(() => {
     return () => {
@@ -341,11 +364,32 @@ export default function WalletTransactionDetailsScreen() {
     if (matched) {
       return matched;
     }
-    return transactions[0] ?? INITIAL_WALLET_TRANSACTIONS[0];
-  }, [id, transactions]);
+    return fetchedTransaction ?? null;
+  }, [fetchedTransaction, id, transactions]);
 
   if (!transaction) {
-    return null;
+    return (
+      <View style={styles.screenContainer}>
+        <SafeAreaView edges={['top']} style={styles.topSafeArea}>
+          <View style={styles.headerBar}>
+            <Pressable
+              onPress={() => router.back()}
+              style={styles.backButton}
+              hitSlop={8}
+              accessibilityLabel="Back"
+            >
+              <ChevronLeft
+                color={colors.textPrimary}
+                size={22}
+                strokeWidth={2.2}
+              />
+            </Pressable>
+            <Text style={styles.headerTitle}>Receipt</Text>
+            <View style={styles.headerSpacer} />
+          </View>
+        </SafeAreaView>
+      </View>
+    );
   }
 
   const isCredit = transaction.direction === 'credit';

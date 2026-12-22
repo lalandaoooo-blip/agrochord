@@ -1,25 +1,32 @@
-import type {
-  KoboAmount,
-  SellerDeliveryMode,
-  SellerListing,
-  ShopCartItem,
-  ShopDeliveryAddress,
-  ShopDeliveryOption,
-  ShopListingOriginTab,
-  ShopListingSource,
-  ShopOrder,
-  ShopOrderItem,
-  ShopPaymentMethod,
-  ShopProduct,
-  ShopProductCategory,
+import {
+  type KoboAmount,
+  type SellerDeliveryMode,
+  type SellerListing,
+  type ShopCartItem,
+  ShopCheckoutMethod,
+  type ShopDeliveryAddress,
+  type ShopDeliveryOption,
+  ShopFulfillmentMode,
+  type ShopListingOriginTab,
+  ShopOrderLifecycleStatus,
+  type ShopOrder,
+  type ShopPaymentMethod,
+  type ShopProduct,
+  type ShopProductCategory,
+  ShopProductStatus,
+  ShopShippingTier,
 } from '@agrochord/types';
 import { create } from 'zustand';
 import type { AssetImageKey } from '@/constants/asset-images';
+import { agrochordApiClient } from '@/services/api-client';
+import { useWalletStore } from '@/stores/use-wallet-store';
 import {
-  DEFAULT_FALLBACK_PRODUCT,
-  INITIAL_SHOP_PRODUCTS,
-  SHOP_DELIVERY_FEES_KOBO,
-} from '@/data/shop-catalog';
+  mapSellerListingToUi,
+  mapShopOrderToUi,
+  mapShopProductToUi,
+  mapUiOriginTabToApi,
+  mapUiShopCategoryToApi,
+} from '@/utils/api-mappers';
 
 export interface PublishListingInput {
   name: string;
@@ -30,6 +37,7 @@ export interface PublishListingInput {
   priceKobo: KoboAmount;
   imageKeys: AssetImageKey[];
   deliveryMode: SellerDeliveryMode;
+  holdingId?: string;
 }
 
 interface PlaceOrderInput {
@@ -43,44 +51,27 @@ interface ShopStoreState {
   cartItems: ShopCartItem[];
   deliveryAddress: ShopDeliveryAddress;
   orders: ShopOrder[];
+  orderStatusById: Record<string, ShopOrderLifecycleStatus>;
   latestOrderId: string | null;
+  isLoading: boolean;
   addToCart: (productId: string, quantity?: number) => void;
   updateCartQuantity: (productId: string, nextQuantity: number) => void;
   removeFromCart: (productId: string) => void;
   clearCart: () => void;
   setDeliveryAddress: (address: ShopDeliveryAddress) => void;
-  placeOrder: (input: PlaceOrderInput) => ShopOrder | null;
-  publishListing: (input: PublishListingInput) => SellerListing;
-  toggleListingStatus: (listingId: string) => void;
-}
-
-function formatTransactionTimestamp(currentDate: Date): string {
-  const datePart = currentDate.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-  const timePart = currentDate.toLocaleTimeString('en-US', {
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-  return `${datePart} · ${timePart}`;
-}
-
-function mapOriginTabToSource(
-  originTab: ShopListingOriginTab,
-): ShopListingSource {
-  if (originTab === 'processed') {
-    return 'Processed by Agrochord';
-  }
-  if (originTab === 'other') {
-    return 'Investor listing';
-  }
-  return 'Verified farmer';
+  refreshProducts: () => Promise<void>;
+  refreshMyListings: () => Promise<void>;
+  refreshMyOrders: () => Promise<void>;
+  fetchOrderDetail: (orderId: string) => Promise<ShopOrder | null>;
+  placeOrder: (input: PlaceOrderInput) => Promise<ShopOrder | null>;
+  confirmOrderDelivery: (orderId: string) => Promise<ShopOrder | null>;
+  cancelOrder: (orderId: string) => Promise<ShopOrder | null>;
+  publishListing: (input: PublishListingInput) => Promise<SellerListing>;
+  toggleListingStatus: (listingId: string) => Promise<void>;
 }
 
 export const useShopStore = create<ShopStoreState>((set, get) => ({
-  products: [...INITIAL_SHOP_PRODUCTS],
+  products: [],
   userListings: [],
   cartItems: [],
   deliveryAddress: {
@@ -88,7 +79,9 @@ export const useShopStore = create<ShopStoreState>((set, get) => ({
     region: 'Enugu State, Nigeria',
   },
   orders: [],
+  orderStatusById: {},
   latestOrderId: null,
+  isLoading: false,
 
   addToCart: (productId, quantity = 1) => {
     const product = get().products.find((entry) => entry.id === productId);
@@ -161,201 +154,212 @@ export const useShopStore = create<ShopStoreState>((set, get) => ({
     set({ deliveryAddress: address });
   },
 
-  placeOrder: ({ deliveryOption, paymentMethod }) => {
+  refreshProducts: async () => {
+    set({ isLoading: true });
+    try {
+      const response = await agrochordApiClient.listShopProducts({ limit: 50 });
+      set({
+        products: response.items.map(mapShopProductToUi),
+        isLoading: false,
+      });
+    } catch {
+      set({ isLoading: false });
+    }
+  },
+
+  refreshMyListings: async () => {
+    try {
+      const listings = await agrochordApiClient.listMyShopListings();
+      set({
+        userListings: listings.map(mapSellerListingToUi),
+      });
+    } catch {
+      // Unauthenticated or transient error keeps existing listings empty
+    }
+  },
+
+  refreshMyOrders: async () => {
+    try {
+      const response = await agrochordApiClient.listMyShopOrders({ limit: 50 });
+      const statusMap: Record<string, ShopOrderLifecycleStatus> = {};
+      const mappedOrders = response.items.map((record) => {
+        statusMap[record.id] = record.status;
+        return mapShopOrderToUi(record);
+      });
+      set((state) => ({
+        orders: mappedOrders,
+        orderStatusById: { ...state.orderStatusById, ...statusMap },
+      }));
+    } catch {
+      // Keep existing orders state on transient errors
+    }
+  },
+
+  fetchOrderDetail: async (orderId) => {
+    try {
+      const record = await agrochordApiClient.getShopOrderDetail(orderId);
+      const mapped = mapShopOrderToUi(record);
+      set((state) => {
+        const remaining = state.orders.filter(
+          (existing) => existing.id !== mapped.id,
+        );
+        return {
+          orders: [mapped, ...remaining],
+          orderStatusById: {
+            ...state.orderStatusById,
+            [record.id]: record.status,
+          },
+        };
+      });
+      return mapped;
+    } catch {
+      return null;
+    }
+  },
+
+  placeOrder: async ({ deliveryOption, paymentMethod }) => {
     const currentState = get();
     if (currentState.cartItems.length === 0) {
       return null;
     }
 
-    const orderItems: ShopOrderItem[] = [];
-    for (const cartEntry of currentState.cartItems) {
-      const matchedProduct = currentState.products.find(
-        (product) => product.id === cartEntry.productId,
-      );
-      if (matchedProduct) {
-        orderItems.push({
-          productId: matchedProduct.id,
-          name: matchedProduct.name,
-          packLabel: matchedProduct.packLabel,
-          quantity: cartEntry.quantity,
-          unitPriceKobo: matchedProduct.priceKobo,
-          imageKey: matchedProduct.imageKey,
-        });
-      }
-    }
-
-    if (orderItems.length === 0) {
-      return null;
-    }
-
-    const leadOrderItem = orderItems[0];
-    if (!leadOrderItem) {
-      return null;
-    }
-
-    const subtotalKobo = orderItems.reduce(
-      (runningTotal, item) => runningTotal + item.unitPriceKobo * item.quantity,
-      0,
-    );
-    const deliveryFeeKobo = SHOP_DELIVERY_FEES_KOBO[deliveryOption];
-    const totalKobo = subtotalKobo + deliveryFeeKobo;
-
-    const firstProduct = currentState.products.find(
-      (product) => product.id === leadOrderItem.productId,
-    );
-    const orderNumber = 2041 + currentState.orders.length;
-    const referenceCode = `AG-${orderNumber}`;
-    const createdTimestamp = formatTransactionTimestamp(new Date());
-
-    const createdOrder: ShopOrder = {
-      id: referenceCode.toLowerCase(),
-      referenceCode,
-      items: orderItems,
-      subtotalKobo,
-      deliveryFeeKobo,
-      totalKobo,
-      deliveryOption,
-      paymentMethod,
-      paymentMethodLabel:
-        paymentMethod === 'wallet'
-          ? 'Agrochord Wallet'
-          : 'Card or Bank Transfer',
-      transactionDateLabel: createdTimestamp,
-      arrivalBannerLabel:
+    const idempotencyKey = `mob_shop_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const result = await agrochordApiClient.placeShopOrder({
+      items: currentState.cartItems.map((entry) => ({
+        productId: entry.productId,
+        quantity: entry.quantity,
+      })),
+      deliveryOption:
         deliveryOption === 'express'
-          ? 'Arriving Tomorrow'
-          : 'Arriving in 2–3 days',
-      deliveryAddress: currentState.deliveryAddress,
-      seller: firstProduct?.seller ?? DEFAULT_FALLBACK_PRODUCT.seller,
-      stages: [
-        {
-          key: 'placed',
-          title: 'Order Placed',
-          subtitle: createdTimestamp,
-          state: 'completed',
-        },
-        {
-          key: 'packed',
-          title: 'Packed at the Farm',
-          subtitle: 'Quality inspected and sealed',
-          state: 'completed',
-        },
-        {
-          key: 'transit',
-          title: 'On the Way',
-          subtitle: 'In transit',
-          state: 'current',
-        },
-        {
-          key: 'delivered',
-          title: 'Delivered',
-          subtitle:
-            deliveryOption === 'express'
-              ? 'Expected tomorrow'
-              : 'Expected in 2–3 days',
-          state: 'upcoming',
-        },
-      ],
-    };
+          ? ShopShippingTier.EXPRESS
+          : ShopShippingTier.STANDARD,
+      paymentMethod:
+        paymentMethod === 'card_transfer'
+          ? ShopCheckoutMethod.CARD_TRANSFER
+          : ShopCheckoutMethod.WALLET,
+      deliveryStreet: currentState.deliveryAddress.street,
+      deliveryRegion: currentState.deliveryAddress.region,
+      idempotencyKey,
+    });
 
+    useWalletStore
+      .getState()
+      .setBalanceFromServer(result.walletAvailableBalanceKobo);
+
+    const mappedOrder = mapShopOrderToUi(result.order);
     set((state) => ({
-      orders: [createdOrder, ...state.orders],
-      latestOrderId: createdOrder.id,
+      orders: [
+        mappedOrder,
+        ...state.orders.filter((existing) => existing.id !== mappedOrder.id),
+      ],
+      orderStatusById: {
+        ...state.orderStatusById,
+        [result.order.id]: result.order.status,
+      },
+      latestOrderId: mappedOrder.id,
       cartItems: [],
     }));
 
-    return createdOrder;
+    void get().refreshProducts();
+    return mappedOrder;
   },
 
-  publishListing: (input) => {
-    const currentState = get();
-    const listingSequence = currentState.userListings.length + 1;
-    const productId = `user-listing-${Date.now()}-${listingSequence}`;
-    const listingId = `seller-listing-${listingSequence}`;
-    const chosenImages: AssetImageKey[] =
-      input.imageKeys.length > 0 ? input.imageKeys : ['asset-layer-hens'];
-    const leadImageKey: AssetImageKey = chosenImages[0] ?? 'asset-layer-hens';
-    const batchSuffix = String(100 + listingSequence).padStart(3, '0');
+  confirmOrderDelivery: async (orderId) => {
+    const result = await agrochordApiClient.confirmShopOrderDelivery(orderId);
+    useWalletStore
+      .getState()
+      .setBalanceFromServer(result.walletAvailableBalanceKobo);
 
-    const newSellerListing: SellerListing = {
-      id: listingId,
-      productId,
+    const mappedOrder = mapShopOrderToUi(result.order);
+    set((state) => ({
+      orders: [
+        mappedOrder,
+        ...state.orders.filter((existing) => existing.id !== mappedOrder.id),
+      ],
+      orderStatusById: {
+        ...state.orderStatusById,
+        [result.order.id]: result.order.status,
+      },
+    }));
+    return mappedOrder;
+  },
+
+  cancelOrder: async (orderId) => {
+    const result = await agrochordApiClient.cancelShopOrder(orderId);
+    useWalletStore
+      .getState()
+      .setBalanceFromServer(result.walletAvailableBalanceKobo);
+
+    const mappedOrder = mapShopOrderToUi(result.order);
+    set((state) => ({
+      orders: [
+        mappedOrder,
+        ...state.orders.filter((existing) => existing.id !== mappedOrder.id),
+      ],
+      orderStatusById: {
+        ...state.orderStatusById,
+        [result.order.id]: result.order.status,
+      },
+    }));
+    void get().refreshProducts();
+    return mappedOrder;
+  },
+
+  publishListing: async (input) => {
+    const created = await agrochordApiClient.createShopListing({
       name: input.name.trim(),
       packLabel: input.packLabel.trim() || '1 unit',
-      category: input.category,
-      originTab: input.originTab,
-      quantityAvailable: input.quantityAvailable,
+      category: mapUiShopCategoryToApi(input.category),
+      origin: mapUiOriginTabToApi(input.originTab),
       priceKobo: input.priceKobo,
-      imageKeys: chosenImages,
-      deliveryMode: input.deliveryMode,
-      status: 'active',
-      ordersWaiting: 1,
-      createdAtLabel: 'Just now',
-    };
-
-    const newShopProduct: ShopProduct = {
-      id: productId,
-      name: newSellerListing.name,
-      packLabel: newSellerListing.packLabel,
-      category: input.category,
-      priceKobo: input.priceKobo,
-      sourceLabel: mapOriginTabToSource(input.originTab),
       stockCount: input.quantityAvailable,
-      imageKey: leadImageKey,
-      galleryImageKeys: chosenImages,
-      seller: {
-        id: 'seller-you',
-        name: 'You (Agrochord Seller)',
-        location: currentState.deliveryAddress.street,
-        farmName: 'Your Agrochord Storefront',
-        verifiedLabel: 'Verified Investor & Farmer Listing',
-        rating: '5.0',
-        activeProduceCount: listingSequence,
-        phoneDisplay: '+234 800 247 6246',
-        avatarImageKey: leadImageKey,
-      },
-      traceability: {
-        harvestedLabel: 'today',
-        packedLabel: 'today',
-        batchId: `USR-2026-${batchSuffix}`,
-      },
-      isUserListing: true,
-    };
+      deliveryMode:
+        input.deliveryMode === 'pickup'
+          ? ShopFulfillmentMode.PICKUP
+          : ShopFulfillmentMode.AGROCHORD,
+      imageKeys:
+        input.imageKeys.length > 0 ? input.imageKeys : ['asset-layer-hens'],
+      ...(input.holdingId ? { holdingId: input.holdingId } : {}),
+    });
+
+    const mappedListing = mapSellerListingToUi(created);
+    const mappedProduct = mapShopProductToUi(created);
 
     set((state) => ({
-      userListings: [newSellerListing, ...state.userListings],
-      products: [newShopProduct, ...state.products],
+      userListings: [mappedListing, ...state.userListings],
+      products: [mappedProduct, ...state.products],
     }));
 
-    return newSellerListing;
+    return mappedListing;
   },
 
-  toggleListingStatus: (listingId) => {
-    set((state) => {
-      const targetListing = state.userListings.find(
-        (entry) => entry.id === listingId,
-      );
-      if (!targetListing) {
-        return state;
-      }
+  toggleListingStatus: async (listingId) => {
+    const targetListing = get().userListings.find(
+      (entry) => entry.id === listingId,
+    );
+    if (!targetListing) {
+      return;
+    }
 
-      const nextStatus =
-        targetListing.status === 'active' ? 'sold_out' : 'active';
-      const nextStock =
-        nextStatus === 'active'
-          ? Math.max(1, targetListing.quantityAvailable)
-          : 0;
+    const nextApiStatus =
+      targetListing.status === 'active'
+        ? ShopProductStatus.SOLD_OUT
+        : ShopProductStatus.ACTIVE;
 
-      return {
-        userListings: state.userListings.map((entry) =>
-          entry.id === listingId ? { ...entry, status: nextStatus } : entry,
-        ),
-        products: state.products.map((product) =>
-          product.id === targetListing.productId
-            ? { ...product, stockCount: nextStock }
-            : product,
-        ),
-      };
+    const updated = await agrochordApiClient.updateShopListing(listingId, {
+      status: nextApiStatus,
+      ...(nextApiStatus === ShopProductStatus.ACTIVE &&
+      targetListing.quantityAvailable === 0
+        ? { stockCount: 1 }
+        : {}),
     });
+
+    const mappedListing = mapSellerListingToUi(updated);
+    set((state) => ({
+      userListings: state.userListings.map((entry) =>
+        entry.id === listingId ? mappedListing : entry,
+      ),
+    }));
+    await get().refreshProducts();
   },
 }));

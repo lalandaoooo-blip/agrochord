@@ -7,8 +7,12 @@ import type {
   PriceAlertDirection,
   PriceSourceWeight,
 } from '@agrochord/types';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { MARKET_CATALOG_ASSETS } from '@/data/market-catalog';
+import { AGROCHORD_QUERY_KEYS } from '@/hooks/use-live-queries';
+import { agrochordApiClient } from '@/services/api-client';
+import { mapCatalogAssetDetailToUi } from '@/utils/api-mappers';
 
 export const ASSET_CHART_TIMEFRAMES: readonly AssetChartTimeframe[] = [
   '1D',
@@ -985,7 +989,15 @@ export function getAssetDetailById(assetId: string): AssetDetailData {
 }
 
 export function useAssetDetail(assetId: string) {
-  const asset = getAssetDetailById(assetId);
+  const detailQuery = useQuery({
+    queryKey: AGROCHORD_QUERY_KEYS.assetDetail(assetId),
+    queryFn: () => agrochordApiClient.getAssetDetail(assetId),
+    enabled: Boolean(assetId),
+  });
+
+  const asset = detailQuery.data
+    ? mapCatalogAssetDetailToUi(detailQuery.data)
+    : getAssetDetailById(assetId);
   const defaultTargetNaira = String(
     Math.round((asset.unitPriceKobo / 100) * 1.05),
   );
@@ -1029,5 +1041,7 @@ export function useAssetDetail(assetId: string) {
     updatePriceAlertTarget,
     priceAlertDirection,
     setPriceAlertDirection,
+    rawDetail: detailQuery.data,
+    isLoading: detailQuery.isLoading,
   };
 }

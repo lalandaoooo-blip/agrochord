@@ -148,7 +148,7 @@ export class AssetsService {
   }
 
   private async buildSummary(): Promise<MarketCapApiSummary> {
-    const [groupedCounts, coreLaunchCount] = await Promise.all([
+    const [groupedCounts, coreLaunchCount, marketCapRows] = await Promise.all([
       this.prismaService.asset.groupBy({
         by: ['category'],
         where: { isActive: true },
@@ -157,7 +157,21 @@ export class AssetsService {
       this.prismaService.asset.count({
         where: { isActive: true, isCoreLaunch: true },
       }),
+      this.prismaService.$queryRaw<
+        Array<{ totalMarketCapKobo: bigint | number | string | null }>
+      >(Prisma.sql`
+        SELECT COALESCE(
+          SUM(GREATEST(holding."quantity" - holding."soldQuantity", 0)::bigint * asset."unitPriceKobo"),
+          0
+        )::bigint AS "totalMarketCapKobo"
+        FROM "AssetHolding" holding
+        INNER JOIN "Asset" asset ON asset."id" = holding."assetId"
+        WHERE holding."status"::text NOT IN ('SOLD', 'DELIVERED')
+      `),
     ]);
+
+    const rawMarketCap = marketCapRows[0]?.totalMarketCapKobo ?? 0;
+    const totalMarketCapKobo = Number(BigInt(rawMarketCap));
 
     let livestockCount = 0;
     let cropCount = 0;
@@ -177,6 +191,7 @@ export class AssetsService {
     }
 
     return {
+      totalMarketCapKobo,
       totalActiveAssets:
         livestockCount + cropCount + plantationCount + landCount,
       coreLaunchCount,

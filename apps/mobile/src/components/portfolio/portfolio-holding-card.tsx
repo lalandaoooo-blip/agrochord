@@ -7,6 +7,7 @@ import {
 import { formatNaira, type PortfolioHolding } from '@agrochord/types';
 import { Image } from 'expo-image';
 import {
+  ArrowDown,
   ArrowUp,
   CheckCircle2,
   Clock,
@@ -84,6 +85,13 @@ function createHoldingCardStyles(colors: AgrochordThemeColors) {
       lineHeight: AGROCHORD_TYPOGRAPHY.lineHeights.xs + 1,
       fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
       color: colors.success,
+      fontVariant: [...AGROCHORD_TYPOGRAPHY.tabularNums],
+    },
+    returnPercentNegativeText: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs + 1,
+      lineHeight: AGROCHORD_TYPOGRAPHY.lineHeights.xs + 1,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
+      color: colors.error,
       fontVariant: [...AGROCHORD_TYPOGRAPHY.tabularNums],
     },
     progressBlock: {
@@ -173,11 +181,22 @@ export function PortfolioHoldingCard({
           <Text selectable numberOfLines={1} style={cardStyles.currentValue}>
             {formatNaira(holding.currentValueKobo).replace('.00', '')}
           </Text>
-          {!isLossStatus ? (
+          {!isLossStatus && holding.changePercent !== 0 ? (
             <View style={cardStyles.returnPercentRow}>
-              <ArrowUp color={colors.success} size={12} strokeWidth={2.6} />
-              <Text style={cardStyles.returnPercentText}>
-                +{holding.changePercent.toFixed(1)}%
+              {holding.changePercent > 0 ? (
+                <ArrowUp color={colors.success} size={12} strokeWidth={2.6} />
+              ) : (
+                <ArrowDown color={colors.error} size={12} strokeWidth={2.6} />
+              )}
+              <Text
+                style={
+                  holding.changePercent > 0
+                    ? cardStyles.returnPercentText
+                    : cardStyles.returnPercentNegativeText
+                }
+              >
+                {holding.changePercent > 0 ? '+' : ''}
+                {holding.changePercent.toFixed(1)}%
               </Text>
             </View>
           ) : null}

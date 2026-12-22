@@ -6,14 +6,16 @@ import {
   type AgrochordThemeColors,
 } from '@agrochord/design-tokens';
 import { formatNaira } from '@agrochord/types';
+import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ArrowLeft, Sprout } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MOCK_HARVEST_PAYOUTS } from '@/data/mock-portfolio';
 import { useAppTheme, useThemedStyles } from '@/hooks/use-app-theme';
+import { AGROCHORD_QUERY_KEYS } from '@/hooks/use-live-queries';
+import { agrochordApiClient } from '@/services/api-client';
 
 type PlantationReturnFilter = 'All' | 'Palm Tree' | 'Cashew';
 
@@ -200,22 +202,44 @@ export default function YearlyReturnsScreen() {
   const [selectedFilter, setSelectedFilter] =
     useState<PlantationReturnFilter>('All');
 
+  const returnsQuery = useQuery({
+    queryKey: AGROCHORD_QUERY_KEYS.returns,
+    queryFn: () => agrochordApiClient.listReturns({ limit: 50 }),
+  });
+
+  const livePayouts = useMemo(
+    () =>
+      (returnsQuery.data?.items ?? []).map((item) => ({
+        id: item.id,
+        plantationName: item.assetName,
+        yearLabel: `Cycle ${item.cycleIndex}`,
+        paidAtLabel: new Date(item.paidAt).toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        }),
+        payoutKobo: item.amountKobo,
+      })),
+    [returnsQuery.data],
+  );
+
   const filteredPayouts = useMemo(() => {
     if (selectedFilter === 'All') {
-      return MOCK_HARVEST_PAYOUTS;
+      return livePayouts;
     }
-    return MOCK_HARVEST_PAYOUTS.filter(
-      (entry) => entry.plantationName === selectedFilter,
+    return livePayouts.filter((entry) =>
+      entry.plantationName.toLowerCase().includes(selectedFilter.toLowerCase()),
     );
-  }, [selectedFilter]);
+  }, [livePayouts, selectedFilter]);
 
   const totalPaidKobo = useMemo(
     () =>
+      returnsQuery.data?.summary.totalYieldEarnedKobo ??
       filteredPayouts.reduce(
         (accumulator, entry) => accumulator + entry.payoutKobo,
         0,
       ),
-    [filteredPayouts],
+    [filteredPayouts, returnsQuery.data],
   );
 
   return (
@@ -275,25 +299,33 @@ export default function YearlyReturnsScreen() {
           </View>
 
           <View style={returnStyles.payoutListCard}>
-            {filteredPayouts.map((entry, index) => (
-              <View key={entry.id}>
-                {index > 0 ? <View style={returnStyles.payoutDivider} /> : null}
-                <View style={returnStyles.payoutRow}>
-                  <View>
-                    <Text style={returnStyles.payoutName}>
-                      {entry.plantationName}
-                    </Text>
-                    <Text style={returnStyles.payoutSub}>
-                      {entry.yearLabel} · harvest{' '}
-                      {entry.harvestWeightKg.toLocaleString()} kg
+            {filteredPayouts.length === 0 ? (
+              <Text style={returnStyles.payoutSub}>
+                No yield payouts recorded yet. Recurring payouts from your active
+                plantations and assets will appear here.
+              </Text>
+            ) : (
+              filteredPayouts.map((entry, index) => (
+                <View key={entry.id}>
+                  {index > 0 ? (
+                    <View style={returnStyles.payoutDivider} />
+                  ) : null}
+                  <View style={returnStyles.payoutRow}>
+                    <View>
+                      <Text style={returnStyles.payoutName}>
+                        {entry.plantationName}
+                      </Text>
+                      <Text style={returnStyles.payoutSub}>
+                        {entry.yearLabel} · {entry.paidAtLabel}
+                      </Text>
+                    </View>
+                    <Text selectable style={returnStyles.payoutAmount}>
+                      +{formatNaira(entry.payoutKobo).replace('.00', '')}
                     </Text>
                   </View>
-                  <Text selectable style={returnStyles.payoutAmount}>
-                    +{formatNaira(entry.payoutKobo).replace('.00', '')}
-                  </Text>
                 </View>
-              </View>
-            ))}
+              ))
+            )}
           </View>
 
           <Text style={returnStyles.sectionTitle}>

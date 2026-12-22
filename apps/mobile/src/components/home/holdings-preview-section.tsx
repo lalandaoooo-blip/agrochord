@@ -95,6 +95,13 @@ function createHoldingsStyles(colors: AgrochordThemeColors) {
       color: colors.success,
       fontVariant: [...AGROCHORD_TYPOGRAPHY.tabularNums],
     },
+    changeTextNegative: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs,
+      lineHeight: AGROCHORD_TYPOGRAPHY.lineHeights.xs,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.semibold,
+      color: colors.error,
+      fontVariant: [...AGROCHORD_TYPOGRAPHY.tabularNums],
+    },
     maturityText: {
       fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs,
       lineHeight: AGROCHORD_TYPOGRAPHY.lineHeights.xs,
@@ -114,6 +121,41 @@ function createHoldingsStyles(colors: AgrochordThemeColors) {
       lineHeight: AGROCHORD_TYPOGRAPHY.lineHeights.xs,
       fontWeight: AGROCHORD_TYPOGRAPHY.weights.semibold,
       color: colors.success,
+    },
+    emptyCard: {
+      backgroundColor: colors.surface,
+      borderRadius: AGROCHORD_RADII.lg,
+      borderCurve: 'continuous' as const,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: AGROCHORD_SPACING.md,
+      gap: AGROCHORD_SPACING.sm,
+      alignItems: 'flex-start' as const,
+    },
+    emptyTitle: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.md,
+      lineHeight: 22,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
+      color: colors.textPrimary,
+    },
+    emptySubtitle: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.sm,
+      lineHeight: 19,
+      color: colors.textSecondary,
+    },
+    emptyActionButton: {
+      height: 38,
+      paddingHorizontal: AGROCHORD_SPACING.md,
+      borderRadius: AGROCHORD_RADII.pill,
+      backgroundColor: colors.primary,
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      gap: 6,
+    },
+    emptyActionText: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.sm,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
+      color: colors.textOnPrimary,
     },
   };
 }
@@ -143,42 +185,81 @@ export function HoldingsPreviewSection({
         </Pressable>
       </View>
 
-      {holdings.map((holding) => (
-        <Pressable
-          key={holding.id}
-          onPress={() =>
-            router.push({
-              pathname: '/holding/[id]',
-              params: { id: holding.id },
-            })
-          }
-          style={holdingStyles.holdingCard}
-        >
-          <Image
-            source={ASSET_IMAGES[holding.imageKey]}
-            style={holdingStyles.thumbnail}
-            contentFit="cover"
-          />
+      {holdings.length === 0 ? (
+        <View style={holdingStyles.emptyCard}>
+          <Text style={holdingStyles.emptyTitle}>
+            Start growing your farm portfolio
+          </Text>
+          <Text style={holdingStyles.emptySubtitle}>
+            You do not own any farm assets yet. Pick livestock, crops, or land
+            to start earning returns.
+          </Text>
+          <Pressable
+            onPress={() => router.navigate('/markets')}
+            style={holdingStyles.emptyActionButton}
+          >
+            <Text style={holdingStyles.emptyActionText}>Explore Markets</Text>
+            <ArrowRight
+              color={colors.textOnPrimary}
+              size={14}
+              strokeWidth={2.4}
+            />
+          </Pressable>
+        </View>
+      ) : (
+        holdings.map((holding) => (
+          <Pressable
+            key={holding.id}
+            onPress={() =>
+              router.push({
+                pathname: '/holding/[id]',
+                params: { id: holding.id },
+              })
+            }
+            style={holdingStyles.holdingCard}
+          >
+            <Image
+              source={ASSET_IMAGES[holding.imageKey]}
+              style={holdingStyles.thumbnail}
+              contentFit="cover"
+            />
 
-          <View style={holdingStyles.detailsColumn}>
-            <View style={holdingStyles.titleStatusRow}>
-              <Text style={holdingStyles.holdingTitle}>{holding.title}</Text>
-              <View style={holdingStyles.statusPill}>
-                <TrendingUp color={colors.success} size={13} strokeWidth={2.4} />
-                <Text style={holdingStyles.statusText}>{holding.statusLabel}</Text>
+            <View style={holdingStyles.detailsColumn}>
+              <View style={holdingStyles.titleStatusRow}>
+                <Text style={holdingStyles.holdingTitle}>{holding.title}</Text>
+                <View style={holdingStyles.statusPill}>
+                  <TrendingUp color={colors.success} size={13} strokeWidth={2.4} />
+                  <Text style={holdingStyles.statusText}>{holding.statusLabel}</Text>
+                </View>
+              </View>
+              <View style={holdingStyles.metaRow}>
+                {holding.changePercent !== 0 ? (
+                  <>
+                    <Text
+                      style={
+                        holding.changePercent > 0
+                          ? holdingStyles.changeText
+                          : holdingStyles.changeTextNegative
+                      }
+                    >
+                      {holding.changePercent > 0
+                        ? `▲ +${holding.changePercent.toFixed(1)}%`
+                        : `▼ ${holding.changePercent.toFixed(1)}%`}
+                    </Text>
+                    <Text style={holdingStyles.maturityText}>
+                      • {holding.estimatedMaturityLabel}
+                    </Text>
+                  </>
+                ) : (
+                  <Text style={holdingStyles.maturityText}>
+                    {holding.estimatedMaturityLabel}
+                  </Text>
+                )}
               </View>
             </View>
-            <View style={holdingStyles.metaRow}>
-              <Text style={holdingStyles.changeText}>
-                ▲ +{holding.changePercent.toFixed(1)}%
-              </Text>
-              <Text style={holdingStyles.maturityText}>
-                • {holding.estimatedMaturityLabel}
-              </Text>
-            </View>
-          </View>
-        </Pressable>
-      ))}
+          </Pressable>
+        ))
+      )}
     </View>
   );
 }

@@ -21,7 +21,8 @@ import {
   Truck,
   X,
 } from 'lucide-react-native';
-import { useMemo, useRef, useState } from 'react';
+import { type ShopProduct } from '@agrochord/types';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FlyToCartOverlay } from '@/components/shop/fly-to-cart-overlay';
@@ -29,7 +30,9 @@ import { ShopCartButton } from '@/components/shop/shop-cart-button';
 import { resolveShopImage } from '@/data/shop-catalog';
 import { useAppTheme, useThemedStyles } from '@/hooks/use-app-theme';
 import { useFlyToCart, type ShopViewRef } from '@/hooks/use-fly-to-cart';
+import { agrochordApiClient } from '@/services/api-client';
 import { useShopStore } from '@/stores/use-shop-store';
+import { mapShopProductToUi } from '@/utils/api-mappers';
 import { formatShopNaira } from '@/utils/format-shop-price';
 
 function createProductDetailStyles(
@@ -388,10 +391,30 @@ export default function ShopProductDetailScreen() {
   const products = useShopStore((state) => state.products);
   const cartItems = useShopStore((state) => state.cartItems);
   const addToCart = useShopStore((state) => state.addToCart);
+  const [fetchedProduct, setFetchedProduct] = useState<ShopProduct | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    if (!id || products.some((entry) => entry.id === id)) {
+      return undefined;
+    }
+    void agrochordApiClient
+      .getShopProduct(id)
+      .then((item) => {
+        if (isMounted) {
+          setFetchedProduct(mapShopProductToUi(item));
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      isMounted = false;
+    };
+  }, [id, products]);
 
   const product = useMemo(
-    () => products.find((entry) => entry.id === id) ?? products[0],
-    [id, products],
+    () => products.find((entry) => entry.id === id) ?? fetchedProduct,
+    [fetchedProduct, id, products],
   );
 
   const [selectedQuantity, setSelectedQuantity] = useState(1);
@@ -417,7 +440,28 @@ export default function ShopProductDetailScreen() {
   );
 
   if (!product) {
-    return null;
+    return (
+      <View style={styles.screenContainer}>
+        <SafeAreaView edges={['top']} style={styles.topSafeArea}>
+          <View style={styles.topBar}>
+            <Pressable
+              onPress={() => router.back()}
+              style={styles.backButton}
+              hitSlop={8}
+              accessibilityLabel="Back"
+            >
+              <ChevronLeft
+                color={colors.textPrimary}
+                size={20}
+                strokeWidth={2.2}
+              />
+            </Pressable>
+            <Text style={styles.productTitle}>Produce Detail</Text>
+            <View style={{ width: 36 }} />
+          </View>
+        </SafeAreaView>
+      </View>
+    );
   }
 
   const isInStock = product.stockCount > 0;

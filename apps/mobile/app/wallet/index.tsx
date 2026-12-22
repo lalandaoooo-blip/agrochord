@@ -6,10 +6,11 @@ import {
   type AgrochordThemeColors,
   type ResolvedTheme,
 } from '@agrochord/design-tokens';
-import { useRouter } from 'expo-router';
-import { ChevronLeft } from 'lucide-react-native';
-import { useMemo } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { ChevronLeft, Info, X } from 'lucide-react-native';
+import { useCallback, useMemo, useState } from 'react';
 import {
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -60,6 +61,10 @@ function createWalletHomeStyles(
     },
     headerSpacer: {
       width: 38,
+      height: 38,
+      borderRadius: 19,
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
     },
     scrollContent: {
       paddingHorizontal: AGROCHORD_SPACING.md,
@@ -182,33 +187,66 @@ function createWalletHomeStyles(
       backgroundColor: colors.border,
       marginHorizontal: AGROCHORD_SPACING.sm + 2,
     },
-    protectionCard: {
-      borderRadius: AGROCHORD_RADII.lg + 2,
-      borderCurve: 'continuous' as const,
-      backgroundColor: isDark ? colors.surfaceSecondary : '#DFEBD5',
-      borderWidth: 1,
-      borderColor: isDark ? colors.border : '#CEE0C1',
+    emptyStateWrap: {
       padding: AGROCHORD_SPACING.md,
+    },
+    modalBackdrop: {
+      flex: 1,
+      backgroundColor: 'rgba(9, 47, 32, 0.55)',
+      justifyContent: 'center' as const,
+      paddingHorizontal: AGROCHORD_SPACING.lg,
+    },
+    modalCard: {
+      backgroundColor: colors.surface,
+      borderRadius: AGROCHORD_RADII.xl,
+      borderCurve: 'continuous' as const,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: AGROCHORD_SPACING.lg,
+      gap: AGROCHORD_SPACING.md,
+    },
+    modalHeaderRow: {
       flexDirection: 'row' as const,
-      alignItems: 'flex-start' as const,
+      alignItems: 'center' as const,
+      justifyContent: 'space-between' as const,
       gap: AGROCHORD_SPACING.sm,
     },
-    protectionIconWrap: {
-      paddingTop: 2,
-    },
-    protectionTextWrap: {
+    modalTitleGroup: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      gap: AGROCHORD_SPACING.xs + 2,
       flex: 1,
-      gap: 4,
+    },
+    modalCloseButton: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
+      backgroundColor: colors.surfaceSecondary,
+    },
+    modalButton: {
+      backgroundColor: colors.primary,
+      borderRadius: AGROCHORD_RADII.pill,
+      paddingVertical: AGROCHORD_SPACING.sm + 2,
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
+    },
+    modalButtonText: {
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.md,
+      lineHeight: 20,
+      fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
+      color: colors.textOnPrimary,
     },
     protectionTitle: {
-      fontSize: AGROCHORD_TYPOGRAPHY.sizes.md,
-      lineHeight: 21,
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.md + 1,
+      lineHeight: 22,
       fontWeight: AGROCHORD_TYPOGRAPHY.weights.bold,
       color: colors.textPrimary,
     },
     protectionBody: {
-      fontSize: AGROCHORD_TYPOGRAPHY.sizes.xs + 1,
-      lineHeight: 18,
+      fontSize: AGROCHORD_TYPOGRAPHY.sizes.sm,
+      lineHeight: 20,
       color: colors.textSecondary,
     },
   };
@@ -222,6 +260,15 @@ export default function WalletHomeScreen() {
   const balanceKobo = useWalletStore((state) => state.balanceKobo);
   const pendingFundsKobo = useWalletStore((state) => state.pendingFundsKobo);
   const transactions = useWalletStore((state) => state.transactions);
+  const syncAll = useWalletStore((state) => state.syncAll);
+  const [isProtectionModalVisible, setIsProtectionModalVisible] =
+    useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      void syncAll();
+    }, [syncAll]),
+  );
 
   const recentTransactions = useMemo(
     () => transactions.slice(0, 5),
@@ -245,7 +292,14 @@ export default function WalletHomeScreen() {
             />
           </Pressable>
           <Text style={styles.headerTitle}>Wallet</Text>
-          <View style={styles.headerSpacer} />
+          <Pressable
+            onPress={() => setIsProtectionModalVisible(true)}
+            style={styles.headerSpacer}
+            hitSlop={8}
+            accessibilityLabel="Capital protection information"
+          >
+            <Info color={colors.textPrimary} size={20} strokeWidth={2.2} />
+          </Pressable>
         </View>
       </SafeAreaView>
 
@@ -312,41 +366,76 @@ export default function WalletHomeScreen() {
           </View>
 
           <View style={styles.activityCard}>
-            {recentTransactions.map((transaction, transactionIndex) => (
-              <View key={transaction.id}>
-                <WalletTransactionRow
-                  transaction={transaction}
-                  onPress={(transactionId) =>
-                    router.push({
-                      pathname: '/wallet/transactions/[id]',
-                      params: { id: transactionId },
-                    })
-                  }
-                />
-                {transactionIndex < recentTransactions.length - 1 ? (
-                  <View style={styles.rowDivider} />
-                ) : null}
+            {recentTransactions.length === 0 ? (
+              <View style={styles.emptyStateWrap}>
+                <Text style={styles.protectionBody}>
+                  No wallet transactions yet. Your purchases, sales, and payouts
+                  will appear here.
+                </Text>
               </View>
-            ))}
-          </View>
-        </View>
-
-        <View style={styles.protectionCard}>
-          <View style={styles.protectionIconWrap}>
-            <ActivityIcon kind="capital_protection" size={24} />
-          </View>
-          <View style={styles.protectionTextWrap}>
-            <Text style={styles.protectionTitle}>
-              Capital protection information
-            </Text>
-            <Text style={styles.protectionBody}>
-              Eligibility and any reimbursement depend on applicable product
-              terms and a verified loss event. Review the terms for details.
-              Do not imply guaranteed reimbursement.
-            </Text>
+            ) : (
+              recentTransactions.map((transaction, transactionIndex) => (
+                <View key={transaction.id}>
+                  <WalletTransactionRow
+                    transaction={transaction}
+                    onPress={(transactionId) =>
+                      router.push({
+                        pathname: '/wallet/transactions/[id]',
+                        params: { id: transactionId },
+                      })
+                    }
+                  />
+                  {transactionIndex < recentTransactions.length - 1 ? (
+                    <View style={styles.rowDivider} />
+                  ) : null}
+                </View>
+              ))
+            )}
           </View>
         </View>
       </ScrollView>
+
+      <Modal
+        transparent
+        animationType="fade"
+        visible={isProtectionModalVisible}
+        onRequestClose={() => setIsProtectionModalVisible(false)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setIsProtectionModalVisible(false)}
+        >
+          <Pressable style={styles.modalCard} onPress={() => undefined}>
+            <View style={styles.modalHeaderRow}>
+              <View style={styles.modalTitleGroup}>
+                <ActivityIcon kind="capital_protection" size={24} />
+                <Text style={styles.protectionTitle}>Capital Protection</Text>
+              </View>
+              <Pressable
+                onPress={() => setIsProtectionModalVisible(false)}
+                style={styles.modalCloseButton}
+                hitSlop={8}
+                accessibilityLabel="Close capital protection information"
+              >
+                <X color={colors.textPrimary} size={18} strokeWidth={2.2} />
+              </Pressable>
+            </View>
+
+            <Text style={styles.protectionBody}>
+              Eligibility and any reimbursement depend on applicable product
+              terms and a verified loss event. Review product terms before
+              investing for full coverage details.
+            </Text>
+
+            <Pressable
+              onPress={() => setIsProtectionModalVisible(false)}
+              style={styles.modalButton}
+            >
+              <Text style={styles.modalButtonText}>Got it</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }

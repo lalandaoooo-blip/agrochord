@@ -10,6 +10,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ArrowLeft, Info } from 'lucide-react-native';
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -322,7 +323,7 @@ export default function SellHoldingScreen() {
   const sellStyles = useThemedStyles(createSellScreenStyles);
   const sell = useSellHolding(typeof id === 'string' ? id : undefined);
 
-  const handleConfirmExit = () => {
+  const handleConfirmExit = async () => {
     if (sell.selectedMethod === 'process') {
       router.push({
         pathname: '/process/[id]',
@@ -335,21 +336,30 @@ export default function SellHoldingScreen() {
       return;
     }
 
-    sell.submitSellOrder();
-    router.replace('/buy/success');
+    try {
+      await sell.submitSellOrder();
+      router.replace('/buy/success');
+    } catch (error) {
+      Alert.alert(
+        'Action Failed',
+        error instanceof Error
+          ? error.message
+          : 'Could not submit your request. Please try again.',
+      );
+    }
   };
 
   const ctaTitle = (() => {
+    if (sell.isSubmitting) {
+      return 'Submitting...';
+    }
     if (sell.selectedMethod === 'process') {
       return 'Choose Product to Process';
     }
     if (sell.selectedMethod === 'deliver') {
       return `Schedule Delivery · ${formatNaira(sell.feeKobo).replace('.00', '')}`;
     }
-    if (sell.selectedMethod === 'custom') {
-      return `List for ${formatNaira(sell.netProceedsKobo).replace('.00', '')}`;
-    }
-    return `Sell for ${formatNaira(sell.netProceedsKobo).replace('.00', '')}`;
+    return `List to Sell · Est. ${formatNaira(sell.netProceedsKobo).replace('.00', '')}`;
   })();
 
   return (
@@ -440,24 +450,6 @@ export default function SellHoldingScreen() {
             })}
           </View>
 
-          {sell.selectedMethod === 'custom' ? (
-            <View style={sellStyles.configCard}>
-              <Text style={sellStyles.configLabel}>Your Target Sale Price</Text>
-              <View style={sellStyles.priceInputRow}>
-                <Text style={sellStyles.currencySymbol}>₦</Text>
-                <TextInput
-                  value={sell.customPriceNairaText}
-                  onChangeText={sell.updateCustomPriceNairaText}
-                  keyboardType="number-pad"
-                  placeholder="Enter target price"
-                  placeholderTextColor={colors.textMuted}
-                  style={sellStyles.priceInput}
-                  maxLength={9}
-                />
-              </View>
-            </View>
-          ) : null}
-
           {sell.selectedMethod === 'deliver' ? (
             <View style={sellStyles.configCard}>
               <Text style={sellStyles.configLabel}>Delivery Speed</Text>
@@ -504,13 +496,58 @@ export default function SellHoldingScreen() {
                   </Text>
                 </Pressable>
               </View>
+
+              <Text style={sellStyles.configLabel}>Recipient Name</Text>
+              <View style={sellStyles.priceInputRow}>
+                <TextInput
+                  value={sell.recipientName}
+                  onChangeText={sell.setRecipientName}
+                  placeholder="Recipient full name"
+                  placeholderTextColor={colors.textMuted}
+                  style={sellStyles.priceInput}
+                />
+              </View>
+
+              <Text style={sellStyles.configLabel}>Phone Number</Text>
+              <View style={sellStyles.priceInputRow}>
+                <TextInput
+                  value={sell.recipientPhone}
+                  onChangeText={sell.setRecipientPhone}
+                  keyboardType="phone-pad"
+                  placeholder="08030001122"
+                  placeholderTextColor={colors.textMuted}
+                  style={sellStyles.priceInput}
+                />
+              </View>
+
+              <Text style={sellStyles.configLabel}>Street Address</Text>
+              <View style={sellStyles.priceInputRow}>
+                <TextInput
+                  value={sell.deliveryAddress}
+                  onChangeText={sell.setDeliveryAddress}
+                  placeholder="Street address"
+                  placeholderTextColor={colors.textMuted}
+                  style={sellStyles.priceInput}
+                />
+              </View>
+
+              <Text style={sellStyles.configLabel}>State</Text>
+              <View style={sellStyles.priceInputRow}>
+                <TextInput
+                  value={sell.deliveryState}
+                  onChangeText={sell.setDeliveryState}
+                  placeholder="State"
+                  placeholderTextColor={colors.textMuted}
+                  style={sellStyles.priceInput}
+                />
+              </View>
             </View>
           ) : null}
 
           {sell.selectedMethod !== 'process' ? (
             <View style={sellStyles.payoutCard}>
               <View style={sellStyles.payoutRow}>
-                <Text style={sellStyles.payoutLabel}>Sale price</Text>
+                <Text style={sellStyles.payoutLabel}>Market value</Text>
                 <Text style={sellStyles.payoutValue}>
                   {formatNaira(sell.grossSaleKobo).replace('.00', '')}
                 </Text>
@@ -527,24 +564,13 @@ export default function SellHoldingScreen() {
                 </Text>
               </View>
 
-              {sell.isEarlyExit ? (
-                <View style={sellStyles.payoutRow}>
-                  <Text style={sellStyles.payoutLabel}>
-                    Early-sale penalty (8%)
-                  </Text>
-                  <Text style={sellStyles.payoutDeduction}>
-                    -{formatNaira(sell.earlyExitPenaltyKobo).replace('.00', '')}
-                  </Text>
-                </View>
-              ) : null}
-
               <View style={sellStyles.payoutDivider} />
 
               <View style={sellStyles.payoutRow}>
                 <Text style={sellStyles.payoutTotalLabel}>
                   {sell.selectedMethod === 'deliver'
                     ? 'Delivery Fee'
-                    : 'You receive'}
+                    : 'Estimated net'}
                 </Text>
                 <Text selectable style={sellStyles.payoutTotalValue}>
                   {formatNaira(
@@ -557,12 +583,12 @@ export default function SellHoldingScreen() {
             </View>
           ) : null}
 
-          {sell.isEarlyExit ? (
+          {sell.isNotMatured ? (
             <View style={sellStyles.earlyExitBanner}>
               <Info color={colors.warning} size={18} />
               <Text style={sellStyles.earlyExitText}>
-                Selling before it matures? An early sale adds an 8% penalty on
-                your original purchase price.
+                This holding is still growing. Sales, processing, and physical
+                delivery open once it reaches maturity.
               </Text>
             </View>
           ) : null}

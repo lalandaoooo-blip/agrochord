@@ -40,6 +40,11 @@ const envSchema = z.object({
     .optional()
     .default('false')
     .transform((value) => value === 'true'),
+  ENABLE_TEST_STARTER_BALANCE: z
+    .enum(['true', 'false'])
+    .optional()
+    .default('false')
+    .transform((value) => value === 'true'),
   EMAIL_FROM: z
     .string()
     .min(1)
