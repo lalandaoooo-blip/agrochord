@@ -1,31 +1,75 @@
 import './styles/main.css';
-import { HeroStageController } from './ui/hero-stage-controller';
+import { FarmAnimationController } from './scene/farm-animation-controller';
+import { createFarmSceneSvgMarkup } from './scene/farm-scene-svg';
+import { EditorialSectionsController } from './ui/editorial-sections-controller';
 import { WaitlistDialogController } from './ui/waitlist-dialog';
 
-function getRequiredElement<TElement extends HTMLElement>(
-  id: string,
+function getRequiredElement<TElement extends Element>(
+  elementId: string,
 ): TElement {
-  const element = document.getElementById(id);
-  if (!element) {
-    throw new Error(`Missing required element #${id}`);
+  const foundElement = document.getElementById(elementId);
+  if (!foundElement) {
+    throw new Error(`Missing required element #${elementId}`);
   }
-  return element as TElement;
+  return foundElement as unknown as TElement;
 }
 
 function bootstrapLandingPage(): void {
-  const videoElement = getRequiredElement<HTMLVideoElement>('goat-hero-video');
-  const settledImageElement =
-    getRequiredElement<HTMLImageElement>('goat-settled-image');
-  const brandLockupElement = getRequiredElement<HTMLElement>('brand-lockup');
-  const heroContentElement = getRequiredElement<HTMLElement>('hero-content');
+  const farmSvgMount = getRequiredElement<HTMLElement>('farm-svg-mount');
+  const stickyViewport = getRequiredElement<HTMLElement>('farm-sticky-viewport');
+  const curtainScrim = getRequiredElement<HTMLElement>('farm-curtain-scrim');
+  const scrollExploreCue =
+    getRequiredElement<HTMLButtonElement>('scroll-explore-cue');
+  const curtainSection = getRequiredElement<HTMLElement>('curtain-section');
+  const forestBand = getRequiredElement<HTMLElement>('how-it-works');
+  const closingBand = getRequiredElement<HTMLElement>('early-access-band');
+
+  farmSvgMount.innerHTML = createFarmSceneSvgMarkup();
+  const farmSvgElement = getRequiredElement<SVGSVGElement>('agrochord-farm-svg');
+
+  const farmAnimationController = new FarmAnimationController({
+    svgElement: farmSvgElement,
+    stickyViewport,
+    curtainScrim,
+    scrollExploreCue,
+  });
+
+  scrollExploreCue.addEventListener('click', () => {
+    curtainSection.scrollIntoView({ behavior: 'smooth' });
+  });
+
+  const editorialController = new EditorialSectionsController({
+    visualStage: getRequiredElement<HTMLElement>('asset-visual-stage'),
+    captionTag: getRequiredElement<HTMLElement>('asset-caption-tag'),
+    captionMeta: getRequiredElement<HTMLElement>('asset-caption-meta'),
+    captionText: getRequiredElement<HTMLElement>('asset-caption-text'),
+    assetTriggers: Array.from(
+      document.querySelectorAll<HTMLButtonElement>('[data-asset-trigger]'),
+    ),
+    revealNodes: Array.from(
+      document.querySelectorAll<HTMLElement>('[data-reveal]'),
+    ),
+    ruleNodes: Array.from(
+      document.querySelectorAll<HTMLElement>('[data-rule-reveal]'),
+    ),
+    sageBand: curtainSection,
+    forestBand,
+    closingBand,
+  });
 
   const waitlistDialog =
     getRequiredElement<HTMLDialogElement>('waitlist-dialog');
-  const btnOpenWaitlist =
+  const openWaitlistButton =
     getRequiredElement<HTMLButtonElement>('btn-open-waitlist');
-  const btnCloseDialog =
+  const topbarWaitlistButton = getRequiredElement<HTMLButtonElement>(
+    'btn-topbar-waitlist',
+  );
+  const closingWaitlistButton = getRequiredElement<HTMLButtonElement>(
+    'btn-closing-waitlist',
+  );
+  const closeDialogButton =
     getRequiredElement<HTMLButtonElement>('btn-close-dialog');
-  const btnDoneDialog =
+  const doneDialogButton =
     getRequiredElement<HTMLButtonElement>('btn-done-dialog');
   const waitlistForm = getRequiredElement<HTMLFormElement>('waitlist-form');
   const confirmationView = getRequiredElement<HTMLElement>(
@@ -33,25 +77,33 @@ function bootstrapLandingPage(): void {
   );
   const confirmMessageElement =
     getRequiredElement<HTMLElement>('confirm-message');
+  const backToFarmButton =
+    getRequiredElement<HTMLButtonElement>('btn-back-to-farm');
 
-  const heroStageController = new HeroStageController({
-    videoElement,
-    settledImageElement,
-    brandLockupElement,
-    heroContentElement,
-  });
-
-  new WaitlistDialogController({
+  const waitlistController = new WaitlistDialogController({
     dialog: waitlistDialog,
-    openButton: btnOpenWaitlist,
-    closeButton: btnCloseDialog,
-    doneButton: btnDoneDialog,
+    openButton: openWaitlistButton,
+    closeButton: closeDialogButton,
+    doneButton: doneDialogButton,
     form: waitlistForm,
     confirmationView,
     confirmMessageElement,
   });
 
-  heroStageController.start();
+  topbarWaitlistButton.addEventListener('click', () => {
+    waitlistController.openDialog();
+  });
+
+  closingWaitlistButton.addEventListener('click', () => {
+    waitlistController.openDialog();
+  });
+
+  backToFarmButton.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  farmAnimationController.start();
+  editorialController.start();
 }
 
 bootstrapLandingPage();
