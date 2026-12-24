@@ -218,7 +218,8 @@ export class FarmAnimationController {
   private elapsedSeconds = 0;
   private isPaused = false;
   private isPortraitMode = false;
-  private portraitViewWidth = 680;
+  private portraitMinOffsetPx = 0;
+  private portraitMaxOffsetPx = 0;
 
   public constructor(elements: FarmAnimationElements) {
     this.svgElement = elements.svgElement;
@@ -230,7 +231,8 @@ export class FarmAnimationController {
   }
 
   public start(): void {
-    this.updateResponsiveViewBox(0);
+    this.updateResponsiveLayout();
+    this.applyPortraitPan(0);
     this.handleScroll();
 
     window.addEventListener('scroll', this.handleScroll, { passive: true });
@@ -639,7 +641,8 @@ export class FarmAnimationController {
   }
 
   private readonly handleResize = (): void => {
-    this.updateResponsiveViewBox(this.elapsedSeconds);
+    this.updateResponsiveLayout();
+    this.applyPortraitPan(this.elapsedSeconds);
     this.handleScroll();
   };
 
@@ -671,32 +674,54 @@ export class FarmAnimationController {
     }
   };
 
-  private updateResponsiveViewBox(elapsedSeconds: number): void {
-    const aspectRatio = window.innerWidth / Math.max(window.innerHeight, 1);
+  private updateResponsiveLayout(): void {
+    const viewportWidth = Math.max(window.innerWidth, 1);
+    const viewportHeight = Math.max(window.innerHeight, 1);
+    const aspectRatio = viewportWidth / viewportHeight;
+
     if (aspectRatio >= 1.32) {
       this.isPortraitMode = false;
+      this.svgElement.classList.remove('farm-svg-portrait-pan');
+      this.svgElement.style.width = '';
+      this.svgElement.style.transform = '';
       this.svgElement.setAttribute('viewBox', '0 0 1600 900');
       return;
     }
 
     if (aspectRatio >= 0.92) {
       this.isPortraitMode = false;
+      this.svgElement.classList.remove('farm-svg-portrait-pan');
+      this.svgElement.style.width = '';
+      this.svgElement.style.transform = '';
       this.svgElement.setAttribute('viewBox', '110 30 1340 870');
       return;
     }
 
     this.isPortraitMode = true;
-    this.portraitViewWidth = Math.max(660, Math.round(900 * aspectRatio));
-    const minPanX = 110;
-    const maxPanX = Math.max(minPanX + 40, Math.min(760, 1460 - this.portraitViewWidth));
+    const svgPixelWidth = viewportHeight * (1600 / 900);
+    const pixelsPerSvgUnit = viewportHeight / 900;
+    const leftMarginPx = 110 * pixelsPerSvgUnit;
+    const rightLimitPx = 1480 * pixelsPerSvgUnit;
+
+    this.portraitMinOffsetPx = -leftMarginPx;
+    this.portraitMaxOffsetPx = -Math.max(leftMarginPx, rightLimitPx - viewportWidth);
+
+    this.svgElement.setAttribute('viewBox', '0 0 1600 900');
+    this.svgElement.classList.add('farm-svg-portrait-pan');
+    this.svgElement.style.width = `${svgPixelWidth.toFixed(2)}px`;
+  }
+
+  private applyPortraitPan(elapsedSeconds: number): void {
+    if (!this.isPortraitMode) {
+      return;
+    }
     const panProgress = this.reducedMotionQuery.matches
       ? 0.28
       : 0.5 - 0.5 * Math.cos((elapsedSeconds / 24) * Math.PI * 2);
-    const currentViewX = Math.round(minPanX + (maxPanX - minPanX) * panProgress);
-    this.svgElement.setAttribute(
-      'viewBox',
-      `${currentViewX} 0 ${this.portraitViewWidth} 900`,
-    );
+    const offsetPx =
+      this.portraitMinOffsetPx +
+      (this.portraitMaxOffsetPx - this.portraitMinOffsetPx) * panProgress;
+    this.svgElement.style.transform = `translate3d(${offsetPx.toFixed(3)}px, 0, 0)`;
   }
 
   private pauseLoop(): void {
@@ -741,7 +766,7 @@ export class FarmAnimationController {
     this.animateHens(elapsedSeconds);
 
     if (this.isPortraitMode) {
-      this.updateResponsiveViewBox(elapsedSeconds);
+      this.applyPortraitPan(elapsedSeconds);
     }
   }
 

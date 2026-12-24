@@ -163,6 +163,12 @@ body {
   user-select: none;
 }
 
+#agrochord-farm-svg.farm-svg-portrait-pan {
+  max-width: none;
+  will-change: transform;
+  backface-visibility: hidden;
+}
+
 .farm-curtain-scrim {
   position: absolute;
   inset: 0;
