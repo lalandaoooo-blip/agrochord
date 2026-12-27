@@ -40,7 +40,9 @@ function supportsTopLayerExit(): boolean {
   );
 }
 
-async function closeTopLayerDialog(dialog: HTMLDialogElement): Promise<void> {
+export async function closeTopLayerDialog(
+  dialog: HTMLDialogElement,
+): Promise<void> {
   if (!supportsTopLayerExit()) {
     dialog.setAttribute('data-closing', '');
     const animations = dialog.getAnimations({ subtree: true });

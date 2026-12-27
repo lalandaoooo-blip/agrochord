@@ -1,6 +1,7 @@
 import './styles/main.css';
 import { FarmAnimationController } from './scene/farm-animation-controller';
 import { createFarmSceneSvgMarkup } from './scene/farm-scene-svg';
+import { DemoDialogController } from './ui/demo-dialog';
 import { EditorialSectionsController } from './ui/editorial-sections-controller';
 import { WaitlistDialogController } from './ui/waitlist-dialog';
 
@@ -92,6 +93,20 @@ function bootstrapLandingPage(): void {
 
   topbarWaitlistButton.addEventListener('click', () => {
     waitlistController.openDialog();
+  });
+
+  const demoDialog = getRequiredElement<HTMLDialogElement>('demo-dialog');
+  const topbarDemoButton =
+    getRequiredElement<HTMLButtonElement>('btn-topbar-demo');
+  const closeDemoButton =
+    getRequiredElement<HTMLButtonElement>('btn-close-demo');
+  const demoVideo = getRequiredElement<HTMLVideoElement>('demo-video');
+
+  new DemoDialogController({
+    dialog: demoDialog,
+    openButtons: [topbarDemoButton],
+    closeButton: closeDemoButton,
+    videoElement: demoVideo,
   });
 
   closingWaitlistButton.addEventListener('click', () => {
