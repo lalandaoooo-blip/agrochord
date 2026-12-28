@@ -26,10 +26,17 @@ async function bootstrap(): Promise<void> {
   const betterAuthService = app.get(BetterAuthService);
 
   const corsOriginsRaw = configService.get('CORS_ORIGINS', { infer: true });
-  const allowedOrigins = corsOriginsRaw
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter((origin) => origin.length > 0);
+  const allowedOrigins = Array.from(
+    new Set([
+      'https://agrochord.com',
+      'https://www.agrochord.com',
+      'https://admin.agrochord.com',
+      ...corsOriginsRaw
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter((origin) => origin.length > 0),
+    ]),
+  );
 
   const expressApp = app.getHttpAdapter().getInstance() as Express;
   expressApp.set('trust proxy', 1);

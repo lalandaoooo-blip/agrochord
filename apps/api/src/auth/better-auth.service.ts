@@ -90,6 +90,9 @@ export class BetterAuthService {
     const trustedOrigins = Array.from(
       new Set([
         'agrochord://',
+        'https://agrochord.com',
+        'https://www.agrochord.com',
+        'https://admin.agrochord.com',
         ...parseOriginList(trustedOriginsRaw),
         ...parseOriginList(corsOriginsRaw),
         ...devOrigins,
