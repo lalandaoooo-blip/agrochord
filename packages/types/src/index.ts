@@ -13,3 +13,4 @@ export * from './community';
 export * from './icons';
 export * from './notifications';
 export * from './mini-farm';
+export * from './admin';

@@ -34,6 +34,10 @@ const envSchema = z.object({
     .string()
     .url('BETTER_AUTH_URL must be a valid URL')
     .default('http://localhost:4000'),
+  ADMIN_APP_URL: z
+    .string()
+    .url('ADMIN_APP_URL must be a valid URL')
+    .default('http://localhost:3005'),
   RESEND_API_KEY: z.string().optional().default(''),
   ALLOW_CONSOLE_OTP: z
     .enum(['true', 'false'])
@@ -51,11 +55,13 @@ const envSchema = z.object({
     .default('Agrochord <no-reply@agrochord.com>'),
   CORS_ORIGINS: z
     .string()
-    .default('http://localhost:8081,http://localhost:3000,http://localhost:5173'),
+    .default(
+      'http://localhost:8081,http://localhost:3000,http://localhost:3005,http://localhost:5173',
+    ),
   TRUSTED_ORIGINS: z
     .string()
     .default(
-      'agrochord://,exp://,http://localhost:8081,http://localhost:3000,http://localhost:5173',
+      'agrochord://,exp://,http://localhost:8081,http://localhost:3000,http://localhost:3005,http://localhost:5173',
     ),
   THROTTLE_TTL_MS: z.coerce.number().int().positive().default(60000),
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(100),

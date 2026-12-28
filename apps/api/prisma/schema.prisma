@@ -23,6 +23,13 @@ enum KycStatus {
   REJECTED
 }
 
+enum FarmerVerificationStatus {
+  NONE
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
 enum AssetCategory {
   LIVESTOCK
   CROP
@@ -164,9 +171,10 @@ model User {
   firstName         String             @default("")
   lastName          String             @default("")
   phoneNumber       String?            @unique
-  role              UserRole           @default(INVESTOR)
-  kycStatus         KycStatus          @default(UNVERIFIED)
-  isActive          Boolean            @default(true)
+  role                       UserRole                 @default(INVESTOR)
+  kycStatus                  KycStatus                @default(UNVERIFIED)
+  farmerVerificationStatus   FarmerVerificationStatus @default(NONE)
+  isActive                   Boolean                  @default(true)
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
   sessions          Session[]
@@ -183,6 +191,11 @@ model User {
   shopProducts         ShopProduct[]
   shopOrders           ShopOrder[]          @relation("ShopOrderBuyer")
   sellerShopOrderItems ShopOrderItem[]      @relation("ShopOrderItemSeller")
+  authoredFarmUpdates        FarmUpdate[]
+  adminAuditLogs             AdminAuditLog[]
+  sentStaffInvites           StaffInvite[]
+  farmerApplications         FarmerApplication[]      @relation("FarmerApplicant")
+  reviewedFarmerApplications FarmerApplication[]      @relation("FarmerReviewer")
 }
 
 model Session {
@@ -375,6 +388,7 @@ model Asset {
   priceSnapshots         AssetPriceSnapshot[]
   marketListings         MarketListing[]
   marketTrades           MarketTrade[]
+  farmUpdates            FarmUpdate[]
 
   @@index([category, isActive])
 }
@@ -417,6 +431,7 @@ model AssetHolding {
   fulfillmentOrders   FulfillmentOrder[]
   yieldPayouts        YieldPayout[]
   shopProducts        ShopProduct[]
+  farmUpdates         FarmUpdate[]
 
   @@index([userId, status])
 }
@@ -599,4 +614,82 @@ model ShopOrderItem {
 
   @@index([orderId])
   @@index([sellerUserId, createdAt])
+}
+
+model FarmUpdate {
+  id           String        @id @default(cuid())
+  assetId      String
+  holdingId    String?
+  authorUserId String
+  title        String
+  notes        String
+  stageLabel   String
+  imageUrls    String[]      @default([])
+  metricsJson  Json?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  asset        Asset         @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  holding      AssetHolding? @relation(fields: [holdingId], references: [id], onDelete: SetNull)
+  author       User          @relation(fields: [authorUserId], references: [id], onDelete: Restrict)
+
+  @@index([assetId, createdAt])
+  @@index([holdingId, createdAt])
+}
+
+model AdminAuditLog {
+  id          String   @id @default(cuid())
+  actorUserId String
+  actorRole   UserRole
+  action      String
+  targetType  String
+  targetId    String
+  summary     String
+  metadata    Json?
+  createdAt   DateTime @default(now())
+  actor       User     @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([targetType, targetId])
+}
+
+model StaffInvite {
+  id              String    @id @default(cuid())
+  email           String
+  name            String
+  role            UserRole
+  tokenHash       String    @unique
+  invitedByUserId String
+  expiresAt       DateTime
+  acceptedAt      DateTime?
+  revokedAt       DateTime?
+  createdAt       DateTime  @default(now())
+  invitedBy       User      @relation(fields: [invitedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([email])
+  @@index([expiresAt])
+}
+
+model FarmerApplication {
+  id               String                   @id @default(cuid())
+  userId           String
+  fullName         String
+  phoneNumber      String
+  idNumber         String
+  stateName        String
+  townOrVillage    String
+  farmSize         String
+  selectedCrops    String[]                 @default([])
+  photoUrls        String[]                 @default([])
+  status           FarmerVerificationStatus @default(PENDING)
+  rejectionReason  String?
+  reviewedByUserId String?
+  reviewedAt       DateTime?
+  createdAt        DateTime                 @default(now())
+  updatedAt        DateTime                 @updatedAt
+  applicant        User                     @relation("FarmerApplicant", fields: [userId], references: [id], onDelete: Cascade)
+  reviewedBy       User?                    @relation("FarmerReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
 }

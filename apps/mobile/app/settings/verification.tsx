@@ -5,7 +5,11 @@ import {
   type AgrochordThemeColors,
   type ResolvedTheme,
 } from '@agrochord/design-tokens';
-import type { FarmerVerificationStep } from '@agrochord/types';
+import {
+  FarmerVerificationStatus,
+  type FarmerVerificationStep,
+} from '@agrochord/types';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Camera,
   Check,
@@ -33,6 +37,7 @@ import {
   FARMER_SAMPLE_PHOTOS,
 } from '@/data/settings-data';
 import { useAppTheme, useThemedStyles } from '@/hooks/use-app-theme';
+import { agrochordApiClient } from '@/services/api-client';
 import { useSettingsStore } from '@/stores/use-settings-store';
 
 type VerificationTab = 'account' | 'farmer';
@@ -377,9 +382,6 @@ export default function VerificationScreen() {
   const submitAccountVerification = useSettingsStore(
     (state) => state.submitAccountVerification,
   );
-  const farmerStatus = useSettingsStore(
-    (state) => state.farmerVerificationStatus,
-  );
   const farmerDraft = useSettingsStore((state) => state.farmerVerificationDraft);
   const updateFarmerDraft = useSettingsStore(
     (state) => state.updateFarmerVerificationDraft,
@@ -387,6 +389,48 @@ export default function VerificationScreen() {
   const submitFarmerVerification = useSettingsStore(
     (state) => state.submitFarmerVerification,
   );
+  const queryClient = useQueryClient();
+  const farmerVerificationQuery = useQuery({
+    queryKey: ['verification', 'farmer'],
+    queryFn: () => agrochordApiClient.getMyFarmerVerification(),
+  });
+  const submitFarmerMutation = useMutation({
+    mutationFn: () =>
+      agrochordApiClient.submitFarmerApplication({
+        fullName: farmerDraft.fullName.trim(),
+        phoneNumber: farmerDraft.phoneNumber.trim(),
+        idNumber: farmerDraft.idNumber.trim(),
+        stateName: farmerDraft.stateName.trim(),
+        townOrVillage: farmerDraft.townOrVillage.trim(),
+        farmSize: farmerDraft.farmSize.trim(),
+        selectedCrops: [...farmerDraft.selectedCrops],
+        photoUrls: [...farmerDraft.farmPhotoIds],
+      }),
+    onSuccess: async () => {
+      submitFarmerVerification();
+      await queryClient.invalidateQueries({
+        queryKey: ['verification', 'farmer'],
+      });
+    },
+    onError: (err: unknown) => {
+      setFarmerError(
+        err instanceof Error
+          ? err.message
+          : 'Could not submit application. Please try again.',
+      );
+    },
+  });
+
+  const farmerStatus =
+    farmerVerificationQuery.data?.status === FarmerVerificationStatus.VERIFIED
+      ? 'verified'
+      : farmerVerificationQuery.data?.status === FarmerVerificationStatus.PENDING
+        ? 'pending'
+        : farmerVerificationQuery.data?.status === FarmerVerificationStatus.REJECTED
+          ? 'rejected'
+          : 'unverified';
+  const latestRejectionReason =
+    farmerVerificationQuery.data?.latestApplication?.rejectionReason ?? null;
 
   const [activeTab, setActiveTab] = useState<VerificationTab>('account');
   const [kycModalVisible, setKycModalVisible] = useState(false);
@@ -465,7 +509,7 @@ export default function VerificationScreen() {
       return;
     }
 
-    submitFarmerVerification();
+    submitFarmerMutation.mutate();
   };
 
   const handleFarmerBackStep = () => {
@@ -609,7 +653,7 @@ export default function VerificationScreen() {
               subtitle="Sell your products on Agrochord and earn a Verified Farmer badge."
             />
 
-            {farmerStatus !== 'unverified' ? (
+            {farmerStatus !== 'unverified' && farmerStatus !== 'rejected' ? (
               <View
                 style={[
                   styles.statusBanner,
@@ -636,6 +680,18 @@ export default function VerificationScreen() {
               </View>
             ) : (
               <View style={styles.card}>
+                {farmerStatus === 'rejected' && latestRejectionReason ? (
+                  <View style={styles.statusBanner}>
+                    <View style={styles.statusBannerTextGroup}>
+                      <Text style={styles.statusBannerTitle}>
+                        Application Rejected
+                      </Text>
+                      <Text style={styles.statusBannerSubtitle}>
+                        {latestRejectionReason}
+                      </Text>
+                    </View>
+                  </View>
+                ) : null}
                 <View style={styles.stepHeaderRow}>
                   <Text style={styles.stepTitle}>
                     {FARMER_STEP_TITLES[farmerStep]}

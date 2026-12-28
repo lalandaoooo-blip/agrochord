@@ -15,6 +15,14 @@ interface SendOtpEmailInput {
   type: EmailOtpPurpose;
 }
 
+export interface SendStaffInviteEmailInput {
+  email: string;
+  recipientName: string;
+  inviterName: string;
+  roleLabel: string;
+  inviteUrl: string;
+}
+
 const OTP_EMAIL_COPY: Record<
   EmailOtpPurpose,
   { subject: string; heading: string; intro: string }
@@ -118,6 +126,61 @@ export class EmailService {
         `Failed to send ${input.type} OTP email via Resend: ${error.message}`,
       );
       throw new Error(`Failed to send verification email: ${error.message}`);
+    }
+  }
+
+  public async sendStaffInviteEmail(
+    input: SendStaffInviteEmailInput,
+  ): Promise<void> {
+    if (!this.resendClient) {
+      this.logger.log(
+        `[STAFF INVITE] recipient=${input.email} role=${input.roleLabel} url=${input.inviteUrl}`,
+      );
+      return;
+    }
+
+    const htmlBody = `
+      <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background-color:#F1F5EC;padding:32px 16px;color:#10301F;">
+        <div style="max-width:500px;margin:0 auto;background:#FFFFFF;border-radius:16px;overflow:hidden;border:1px solid #E4EBDD;">
+          <div style="background:#0F3B26;padding:24px 28px;">
+            <span style="color:#F5B731;font-size:20px;font-weight:700;letter-spacing:-0.02em;">Agrochord</span>
+          </div>
+          <div style="padding:28px;">
+            <h1 style="margin:0 0 12px;font-size:22px;color:#0F3B26;">You are invited to Agrochord</h1>
+            <p style="margin:0 0 16px;font-size:15px;line-height:1.55;color:#4A6354;">
+              Hi ${input.recipientName}, ${input.inviterName} invited you to join the <strong>Agrochord Admin and Ops Dashboard</strong> as <strong>${input.roleLabel}</strong>.
+            </p>
+            <p style="margin:0 0 24px;font-size:14px;line-height:1.55;color:#4A6354;">
+              Click the button below to accept your invitation and create your login password. This link expires in 48 hours.
+            </p>
+            <div style="text-align:center;margin:0 0 24px;">
+              <a href="${input.inviteUrl}" style="display:inline-block;background:#F5B731;color:#092F20;font-weight:700;font-size:14px;text-decoration:none;padding:12px 28px;border-radius:9999px;">
+                Accept Invite &amp; Set Password
+              </a>
+            </div>
+            <p style="margin:0;font-size:12px;line-height:1.5;color:#6E8075;word-break:break-all;">
+              Or copy this link into your browser: ${input.inviteUrl}
+            </p>
+          </div>
+        </div>
+      </div>
+    `.trim();
+
+    const textBody = `Hi ${input.recipientName},\n\n${input.inviterName} invited you to join the Agrochord Admin and Ops Dashboard as ${input.roleLabel}.\n\nAccept your invite and create your password here (expires in 48 hours):\n${input.inviteUrl}`;
+
+    const { error } = await this.resendClient.emails.send({
+      from: this.fromAddress,
+      to: input.email,
+      subject: `You are invited to Agrochord as ${input.roleLabel}`,
+      html: htmlBody,
+      text: textBody,
+    });
+
+    if (error) {
+      this.logger.error(
+        `Failed to send staff invite email via Resend: ${error.message}`,
+      );
+      throw new Error(`Failed to send invite email: ${error.message}`);
     }
   }
 }

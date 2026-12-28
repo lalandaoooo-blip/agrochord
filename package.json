@@ -9,6 +9,7 @@
     "lint": "turbo run lint",
     "dev:api": "pnpm --filter @agrochord/api dev",
     "dev:landing": "pnpm --filter @agrochord/landing dev",
+    "dev:web": "pnpm --filter @agrochord/web dev",
     "dev:mobile": "pnpm --filter @agrochord/mobile start",
     "mobile:build:preview": "pnpm --filter @agrochord/mobile build:preview",
     "mobile:build:production": "pnpm --filter @agrochord/mobile build:production",

@@ -16,3 +16,4 @@ agrochord_key.txt*
 *.key
 
 .prisma/
+apps/api/uploads/

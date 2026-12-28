@@ -5,6 +5,7 @@ import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
+import { resolve } from 'node:path';
 import { AppModule } from './app.module';
 import { BetterAuthService } from './auth/better-auth.service';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
@@ -34,7 +35,11 @@ async function bootstrap(): Promise<void> {
   expressApp.set('trust proxy', 1);
   expressApp.set('json replacer', bigIntJsonReplacer);
 
-  app.use(helmet());
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }),
+  );
   app.enableCors({
     origin: allowedOrigins,
     credentials: true,
@@ -56,8 +61,9 @@ async function bootstrap(): Promise<void> {
   );
   expressApp.all('/api/auth/*splat', betterAuthService.getNodeHandler());
 
-  expressApp.use(express.json({ limit: '1mb' }));
-  expressApp.use(express.urlencoded({ extended: true, limit: '1mb' }));
+  expressApp.use(express.json({ limit: '8mb' }));
+  expressApp.use(express.urlencoded({ extended: true, limit: '8mb' }));
+  expressApp.use('/uploads', express.static(resolve(process.cwd(), 'uploads')));
 
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(

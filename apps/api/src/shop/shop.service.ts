@@ -448,6 +448,7 @@ export class ShopService {
         firstName: true,
         lastName: true,
         phoneNumber: true,
+        farmerVerificationStatus: true,
       },
     });
 
@@ -519,7 +520,10 @@ export class ShopService {
         sellerLocation: input.location?.trim() || 'Nigeria',
         sellerFarmName:
           input.farmName?.trim() || `${displaySellerName} Farm Storefront`,
-        sellerVerifiedLabel: 'Verified Agrochord Seller',
+        sellerVerifiedLabel:
+          sellerUser.farmerVerificationStatus === 'VERIFIED'
+            ? 'Verified Farmer'
+            : 'Agrochord Investor',
         sellerRating: '5.0',
         sellerPhoneDisplay: sellerUser.phoneNumber ?? '+234 800 247 6246',
         sellerAvatarImageKey: leadImageKey,

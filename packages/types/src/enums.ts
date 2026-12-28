@@ -12,6 +12,13 @@ export enum KycStatus {
   REJECTED = 'REJECTED',
 }
 
+export enum FarmerVerificationStatus {
+  NONE = 'NONE',
+  PENDING = 'PENDING',
+  VERIFIED = 'VERIFIED',
+  REJECTED = 'REJECTED',
+}
+
 export enum AssetCategory {
   LIVESTOCK = 'LIVESTOCK',
   CROP = 'CROP',

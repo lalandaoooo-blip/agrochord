@@ -82,7 +82,7 @@ export class AssetsController {
     };
   }
 
-  @Roles(UserRole.ADMIN)
+  @Roles(UserRole.ADMIN, UserRole.FARM_OPS)
   @Patch(':slugOrId/price')
   @ApiBearerAuth()
   @ApiOperation({

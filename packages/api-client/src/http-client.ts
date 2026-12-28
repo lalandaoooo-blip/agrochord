@@ -1,4 +1,16 @@
 import type {
+  AcceptStaffInvitePayload,
+  AcceptStaffInviteResponse,
+  AdminAssetItem,
+  AdminAuditLogItem,
+  AdminFulfillmentQueueItem,
+  AdminHoldingRow,
+  AdminListResponse,
+  AdminOperatorItem,
+  AdminOverviewResponse,
+  AdminSystemWalletResponse,
+  AdminUserRow,
+  AdvanceFulfillmentOrderPayload,
   ApiErrorResponse,
   ApiSuccessResponse,
   AssetsListQuery,
@@ -6,24 +18,32 @@ import type {
   CancelListingResult,
   CatalogAssetDetail,
   ChangeLandPlanPayload,
+  CreateAdminAssetPayload,
   CreateBankAccountPayload,
+  CreateFarmUpdatePayload,
   CreateLandSubscriptionPayload,
   CreateShopListingPayload,
   CreateShopOrderPayload,
+  CreateStaffOperatorPayload,
   CurrentUserProfile,
   DashboardSummaryResponse,
   DeleteCurrentUserAccountPayload,
   DeleteCurrentUserAccountResult,
   DeliverHoldingPayload,
+  FarmerApplicationItem,
+  FarmUpdateItem,
   FulfillmentMutationResult,
   FulfillmentOrderItem,
   HealthCheckResponse,
   HoldingDetail,
   HoldingsListQuery,
   HoldingsListResponse,
+  InviteStaffOperatorPayload,
+  InviteStaffOperatorResponse,
   LandPlanItem,
   LandSubscriptionItem,
   LandSubscriptionMutationResult,
+  MyFarmerVerificationResponse,
   MyLandSubscriptionsResponse,
   NigerianBankOption,
   PaginatedResponse,
@@ -33,6 +53,7 @@ import type {
   PurchaseHoldingResult,
   RenewLandSubscriptionPayload,
   ReturnsListResponse,
+  ReviewFarmerApplicationPayload,
   SavedBankAccountItem,
   SellerShopListingItem,
   SellerShopOrderItem,
@@ -45,10 +66,20 @@ import type {
   ShopOrdersListResponse,
   ShopProductsListQuery,
   ShopProductsListResponse,
+  StaffInviteItem,
+  SubmitFarmerApplicationPayload,
+  UpdateAdminAssetPayload,
   UpdateCurrentUserProfilePayload,
+  UpdateHoldingStatusPayload,
   UpdateLandSubscriptionPayload,
   UpdateShopListingPayload,
   UpdateShopOrderStatusPayload,
+  UpdateUserKycPayload,
+  UpdateUserRolePayload,
+  UpdateUserStatusPayload,
+  UploadImagePayload,
+  UploadImageResponse,
+  VerifyStaffInviteResponse,
   WalletLedgerTransactionItem,
   WalletSummaryResponse,
   WalletTransactionsQuery,
@@ -57,6 +88,7 @@ import type {
 
 export interface ApiClientConfig {
   baseUrl: string;
+  credentials?: RequestCredentials;
   getAccessToken?: () => Promise<string | null> | string | null;
   getHeaders?: () =>
     | Promise<Record<string, string | undefined>>
@@ -69,6 +101,7 @@ export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   headers?: Record<string, string>;
+  credentials?: RequestCredentials;
   signal?: AbortSignal;
 }
 
@@ -114,6 +147,7 @@ function isErrorPayload(payload: unknown): payload is ApiErrorResponse {
 
 export class AgrochordApiClient {
   private readonly baseUrl: string;
+  private readonly credentials?: RequestCredentials;
   private readonly getAccessToken?: () => Promise<string | null> | string | null;
   private readonly getHeaders?: () =>
     | Promise<Record<string, string | undefined>>
@@ -123,10 +157,12 @@ export class AgrochordApiClient {
 
   public constructor(config: ApiClientConfig) {
     this.baseUrl = config.baseUrl.replace(/\/+$/, '');
+    this.credentials = config.credentials;
     this.getAccessToken = config.getAccessToken;
     this.getHeaders = config.getHeaders;
     this.onUnauthorized = config.onUnauthorized;
-    this.fetchImpl = config.fetchImpl ?? fetch;
+    this.fetchImpl =
+      config.fetchImpl ?? ((input, init) => globalThis.fetch(input, init));
   }
 
   public async request<TResponse>(
@@ -163,11 +199,13 @@ export class AgrochordApiClient {
       }
     }
 
+    const credentials = options.credentials ?? this.credentials;
     const response = await this.fetchImpl(url, {
       method: options.method ?? 'GET',
       headers,
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
       signal: options.signal,
+      ...(credentials ? { credentials } : {}),
     });
 
     const rawText = await response.text();
@@ -895,6 +933,378 @@ export class AgrochordApiClient {
         body: payload,
         signal,
       },
+    );
+    return envelope.data;
+  }
+
+  public async getAdminOverview(
+    signal?: AbortSignal,
+  ): Promise<AdminOverviewResponse> {
+    const envelope = await this.request<ApiSuccessResponse<AdminOverviewResponse>>(
+      '/api/v1/admin/overview',
+      { method: 'GET', signal },
+    );
+    return envelope.data;
+  }
+
+  public async listAdminHoldings(
+    query: Record<string, string | number | undefined> = {},
+    signal?: AbortSignal,
+  ): Promise<AdminListResponse<AdminHoldingRow>> {
+    const queryString = buildQueryString(query);
+    const envelope = await this.request<
+      ApiSuccessResponse<AdminListResponse<AdminHoldingRow>>
+    >(`/api/v1/admin/holdings${queryString}`, { method: 'GET', signal });
+    return envelope.data;
+  }
+
+  public async updateAdminHoldingStatus(
+    holdingId: string,
+    payload: UpdateHoldingStatusPayload,
+    signal?: AbortSignal,
+  ): Promise<AdminHoldingRow> {
+    const envelope = await this.request<ApiSuccessResponse<AdminHoldingRow>>(
+      `/api/v1/admin/holdings/${encodeURIComponent(holdingId)}/status`,
+      { method: 'PATCH', body: payload, signal },
+    );
+    return envelope.data;
+  }
+
+  public async listAdminFarmUpdates(
+    query: Record<string, string | number | undefined> = {},
+    signal?: AbortSignal,
+  ): Promise<AdminListResponse<FarmUpdateItem>> {
+    const queryString = buildQueryString(query);
+    const envelope = await this.request<
+      ApiSuccessResponse<AdminListResponse<FarmUpdateItem>>
+    >(`/api/v1/admin/farm-updates${queryString}`, { method: 'GET', signal });
+    return envelope.data;
+  }
+
+  public async createAdminFarmUpdate(
+    payload: CreateFarmUpdatePayload,
+    signal?: AbortSignal,
+  ): Promise<FarmUpdateItem> {
+    const envelope = await this.request<ApiSuccessResponse<FarmUpdateItem>>(
+      '/api/v1/admin/farm-updates',
+      { method: 'POST', body: payload, signal },
+    );
+    return envelope.data;
+  }
+
+  public async listAssetFarmUpdates(
+    slugOrId: string,
+    signal?: AbortSignal,
+  ): Promise<FarmUpdateItem[]> {
+    const envelope = await this.request<ApiSuccessResponse<FarmUpdateItem[]>>(
+      `/api/v1/assets/${encodeURIComponent(slugOrId)}/updates`,
+      { method: 'GET', signal },
+    );
+    return envelope.data;
+  }
+
+  public async listHoldingFarmUpdates(
+    holdingId: string,
+    signal?: AbortSignal,
+  ): Promise<FarmUpdateItem[]> {
+    const envelope = await this.request<ApiSuccessResponse<FarmUpdateItem[]>>(
+      `/api/v1/holdings/${encodeURIComponent(holdingId)}/updates`,
+      { method: 'GET', signal },
+    );
+    return envelope.data;
+  }
+
+  public async listAdminFulfillmentOrders(
+    query: Record<string, string | number | undefined> = {},
+    signal?: AbortSignal,
+  ): Promise<AdminListResponse<AdminFulfillmentQueueItem>> {
+    const queryString = buildQueryString(query);
+    const envelope = await this.request<
+      ApiSuccessResponse<AdminListResponse<AdminFulfillmentQueueItem>>
+    >(`/api/v1/admin/fulfillment-orders${queryString}`, {
+      method: 'GET',
+      signal,
+    });
+    return envelope.data;
+  }
+
+  public async advanceAdminFulfillmentOrder(
+    orderId: string,
+    payload: AdvanceFulfillmentOrderPayload,
+    signal?: AbortSignal,
+  ): Promise<AdminFulfillmentQueueItem> {
+    const envelope = await this.request<
+      ApiSuccessResponse<AdminFulfillmentQueueItem>
+    >(
+      `/api/v1/admin/fulfillment-orders/${encodeURIComponent(orderId)}/status`,
+      { method: 'PATCH', body: payload, signal },
+    );
+    return envelope.data;
+  }
+
+  public async listAdminAssets(
+    signal?: AbortSignal,
+  ): Promise<AdminAssetItem[]> {
+    const envelope = await this.request<ApiSuccessResponse<AdminAssetItem[]>>(
+      '/api/v1/admin/assets',
+      { method: 'GET', signal },
+    );
+    return envelope.data;
+  }
+
+  public async createAdminAsset(
+    payload: CreateAdminAssetPayload,
+    signal?: AbortSignal,
+  ): Promise<AdminAssetItem> {
+    const envelope = await this.request<ApiSuccessResponse<AdminAssetItem>>(
+      '/api/v1/admin/assets',
+      { method: 'POST', body: payload, signal },
+    );
+    return envelope.data;
+  }
+
+  public async updateAdminAsset(
+    assetId: string,
+    payload: UpdateAdminAssetPayload,
+    signal?: AbortSignal,
+  ): Promise<AdminAssetItem> {
+    const envelope = await this.request<ApiSuccessResponse<AdminAssetItem>>(
+      `/api/v1/admin/assets/${encodeURIComponent(assetId)}`,
+      {
+        method: 'PATCH',
+        body: payload,
+        signal,
+      },
+    );
+    return envelope.data;
+  }
+
+  public async updateAssetPrice(
+    slugOrId: string,
+    payload: { unitPriceKobo: number; reason: string },
+    signal?: AbortSignal,
+  ): Promise<CatalogAssetDetail> {
+    const envelope = await this.request<ApiSuccessResponse<CatalogAssetDetail>>(
+      `/api/v1/assets/${encodeURIComponent(slugOrId)}/price`,
+      { method: 'PATCH', body: payload, signal },
+    );
+    return envelope.data;
+  }
+
+  public async recordHoldingYieldPayout(
+    holdingId: string,
+    payload: {
+      amountKobo: number;
+      cycleIndex: number;
+      description?: string;
+      idempotencyKey: string;
+    },
+    signal?: AbortSignal,
+  ): Promise<{ payout: YieldPayoutItem }> {
+    const envelope = await this.request<
+      ApiSuccessResponse<{ payout: YieldPayoutItem }>
+    >(`/api/v1/holdings/${encodeURIComponent(holdingId)}/yields`, {
+      method: 'POST',
+      body: payload,
+      signal,
+    });
+    return envelope.data;
+  }
+
+  public async listAdminUsers(
+    query: Record<string, string | number | undefined> = {},
+    signal?: AbortSignal,
+  ): Promise<AdminListResponse<AdminUserRow>> {
+    const queryString = buildQueryString(query);
+    const envelope = await this.request<
+      ApiSuccessResponse<AdminListResponse<AdminUserRow>>
+    >(`/api/v1/admin/users${queryString}`, { method: 'GET', signal });
+    return envelope.data;
+  }
+
+  public async updateAdminUserKyc(
+    userId: string,
+    payload: UpdateUserKycPayload,
+    signal?: AbortSignal,
+  ): Promise<AdminUserRow> {
+    const envelope = await this.request<ApiSuccessResponse<AdminUserRow>>(
+      `/api/v1/admin/users/${encodeURIComponent(userId)}/kyc`,
+      { method: 'PATCH', body: payload, signal },
+    );
+    return envelope.data;
+  }
+
+  public async updateAdminUserRole(
+    userId: string,
+    payload: UpdateUserRolePayload,
+    signal?: AbortSignal,
+  ): Promise<AdminUserRow> {
+    const envelope = await this.request<ApiSuccessResponse<AdminUserRow>>(
+      `/api/v1/admin/users/${encodeURIComponent(userId)}/role`,
+      { method: 'PATCH', body: payload, signal },
+    );
+    return envelope.data;
+  }
+
+  public async updateAdminUserStatus(
+    userId: string,
+    payload: UpdateUserStatusPayload,
+    signal?: AbortSignal,
+  ): Promise<AdminUserRow> {
+    const envelope = await this.request<ApiSuccessResponse<AdminUserRow>>(
+      `/api/v1/admin/users/${encodeURIComponent(userId)}/status`,
+      { method: 'PATCH', body: payload, signal },
+    );
+    return envelope.data;
+  }
+
+  public async createAdminStaffOperator(
+    payload: CreateStaffOperatorPayload,
+    signal?: AbortSignal,
+  ): Promise<AdminOperatorItem> {
+    const envelope = await this.request<ApiSuccessResponse<AdminOperatorItem>>(
+      '/api/v1/admin/staff',
+      { method: 'POST', body: payload, signal },
+    );
+    return envelope.data;
+  }
+
+  public async getAdminSystemWallet(
+    signal?: AbortSignal,
+  ): Promise<AdminSystemWalletResponse> {
+    const envelope = await this.request<
+      ApiSuccessResponse<AdminSystemWalletResponse>
+    >('/api/v1/admin/wallet/system', { method: 'GET', signal });
+    return envelope.data;
+  }
+
+  public async listAdminAuditLogs(
+    query: Record<string, string | number | undefined> = {},
+    signal?: AbortSignal,
+  ): Promise<AdminListResponse<AdminAuditLogItem>> {
+    const queryString = buildQueryString(query);
+    const envelope = await this.request<
+      ApiSuccessResponse<AdminListResponse<AdminAuditLogItem>>
+    >(`/api/v1/admin/audit-logs${queryString}`, { method: 'GET', signal });
+    return envelope.data;
+  }
+
+  public async uploadAdminImage(
+    payload: UploadImagePayload,
+    signal?: AbortSignal,
+  ): Promise<UploadImageResponse> {
+    const envelope = await this.request<
+      ApiSuccessResponse<UploadImageResponse>
+    >('/api/v1/admin/uploads/image', { method: 'POST', body: payload, signal });
+    return envelope.data;
+  }
+
+  public async listAdminStaffInvites(
+    signal?: AbortSignal,
+  ): Promise<StaffInviteItem[]> {
+    const envelope = await this.request<ApiSuccessResponse<StaffInviteItem[]>>(
+      '/api/v1/admin/staff/invites',
+      { method: 'GET', signal },
+    );
+    return envelope.data;
+  }
+
+  public async inviteAdminStaffOperator(
+    payload: InviteStaffOperatorPayload,
+    signal?: AbortSignal,
+  ): Promise<InviteStaffOperatorResponse> {
+    const envelope = await this.request<
+      ApiSuccessResponse<InviteStaffOperatorResponse>
+    >('/api/v1/admin/staff/invites', { method: 'POST', body: payload, signal });
+    return envelope.data;
+  }
+
+  public async revokeAdminStaffInvite(
+    inviteId: string,
+    signal?: AbortSignal,
+  ): Promise<StaffInviteItem> {
+    const envelope = await this.request<ApiSuccessResponse<StaffInviteItem>>(
+      `/api/v1/admin/staff/invites/${encodeURIComponent(inviteId)}`,
+      { method: 'DELETE', signal },
+    );
+    return envelope.data;
+  }
+
+  public async verifyStaffInvite(
+    token: string,
+    signal?: AbortSignal,
+  ): Promise<VerifyStaffInviteResponse> {
+    const queryString = buildQueryString({ token });
+    const envelope = await this.request<
+      ApiSuccessResponse<VerifyStaffInviteResponse>
+    >(`/api/v1/admin/staff/invites/verify${queryString}`, {
+      method: 'GET',
+      signal,
+    });
+    return envelope.data;
+  }
+
+  public async acceptStaffInvite(
+    payload: AcceptStaffInvitePayload,
+    signal?: AbortSignal,
+  ): Promise<AcceptStaffInviteResponse> {
+    const envelope = await this.request<
+      ApiSuccessResponse<AcceptStaffInviteResponse>
+    >('/api/v1/admin/staff/invites/accept', {
+      method: 'POST',
+      body: payload,
+      signal,
+    });
+    return envelope.data;
+  }
+
+  public async getMyFarmerVerification(
+    signal?: AbortSignal,
+  ): Promise<MyFarmerVerificationResponse> {
+    const envelope = await this.request<
+      ApiSuccessResponse<MyFarmerVerificationResponse>
+    >('/api/v1/verification/farmer', { method: 'GET', signal });
+    return envelope.data;
+  }
+
+  public async submitFarmerApplication(
+    payload: SubmitFarmerApplicationPayload,
+    signal?: AbortSignal,
+  ): Promise<MyFarmerVerificationResponse> {
+    const envelope = await this.request<
+      ApiSuccessResponse<MyFarmerVerificationResponse>
+    >('/api/v1/verification/farmer', {
+      method: 'POST',
+      body: payload,
+      signal,
+    });
+    return envelope.data;
+  }
+
+  public async listAdminFarmerApplications(
+    query: Record<string, string | number | undefined> = {},
+    signal?: AbortSignal,
+  ): Promise<AdminListResponse<FarmerApplicationItem>> {
+    const queryString = buildQueryString(query);
+    const envelope = await this.request<
+      ApiSuccessResponse<AdminListResponse<FarmerApplicationItem>>
+    >(`/api/v1/admin/farmer-applications${queryString}`, {
+      method: 'GET',
+      signal,
+    });
+    return envelope.data;
+  }
+
+  public async reviewAdminFarmerApplication(
+    applicationId: string,
+    payload: ReviewFarmerApplicationPayload,
+    signal?: AbortSignal,
+  ): Promise<FarmerApplicationItem> {
+    const envelope = await this.request<
+      ApiSuccessResponse<FarmerApplicationItem>
+    >(
+      `/api/v1/admin/farmer-applications/${encodeURIComponent(applicationId)}/review`,
+      { method: 'PATCH', body: payload, signal },
     );
     return envelope.data;
   }
