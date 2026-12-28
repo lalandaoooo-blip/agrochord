@@ -115,10 +115,6 @@ export function UsersPage() {
       <div className="page-header-row">
         <div>
           <h1 className="page-title">Users &amp; Farmer Verification</h1>
-          <p className="page-subtitle">
-            Manage platform accounts and review submitted Verified Farmer
-            applications
-          </p>
         </div>
       </div>
 
@@ -202,7 +198,7 @@ export function UsersPage() {
                       <td>
                         <button
                           type="button"
-                          className={`btn-secondary ${member.isActive ? 'btn-danger' : ''}`}
+                          className={`btn-secondary btn-sm ${member.isActive ? 'btn-danger' : ''}`}
                           onClick={() =>
                             statusMutation.mutate({
                               userId: member.id,
@@ -286,7 +282,7 @@ export function UsersPage() {
                         <td>
                           <button
                             type="button"
-                            className="btn-secondary"
+                            className="btn-secondary btn-sm"
                             onClick={() => {
                               setReviewTarget(application);
                               setRejectionReason(

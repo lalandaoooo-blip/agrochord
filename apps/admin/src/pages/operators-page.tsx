@@ -89,10 +89,6 @@ export function OperatorsPage({ overview }: OperatorsPageProps) {
       <div className="page-header-row">
         <div>
           <h1 className="page-title">Farm Operators</h1>
-          <p className="page-subtitle">
-            Invite Main Admin or Farm Ops teammates by email to set their own
-            password
-          </p>
         </div>
         <button
           type="button"
@@ -162,9 +158,6 @@ export function OperatorsPage({ overview }: OperatorsPageProps) {
         <div className="card-header">
           <div>
             <h2 className="card-title">Staff Invitations</h2>
-            <p className="card-subtitle">
-              Track pending, accepted, expired, and revoked email invites
-            </p>
           </div>
         </div>
 
@@ -214,7 +207,7 @@ export function OperatorsPage({ overview }: OperatorsPageProps) {
                       {invite.status === 'PENDING' ? (
                         <button
                           type="button"
-                          className="btn-secondary btn-danger"
+                          className="btn-secondary btn-sm btn-danger"
                           disabled={revokeMutation.isPending}
                           onClick={() => revokeMutation.mutate(invite.id)}
                         >

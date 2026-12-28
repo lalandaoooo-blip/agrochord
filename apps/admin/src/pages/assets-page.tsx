@@ -6,8 +6,8 @@ import {
   type AdminPriceCompositionTone,
 } from '@agrochord/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Trash2, Upload } from 'lucide-react';
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { MoreHorizontal, Plus, Trash2, Upload } from 'lucide-react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { ModalDialog } from '~/components/modal-dialog';
 import { ADMIN_QUERY_KEYS, adminApiClient } from '~/services/api-client';
 import { useAdminUiStore } from '~/stores/use-admin-ui-store';
@@ -99,6 +99,25 @@ export function AssetsPage() {
 
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [openMenuAssetId, setOpenMenuAssetId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!openMenuAssetId) {
+      return;
+    }
+    const handleOutsideClick = () => setOpenMenuAssetId(null);
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpenMenuAssetId(null);
+      }
+    };
+    document.addEventListener('click', handleOutsideClick);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('click', handleOutsideClick);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openMenuAssetId]);
 
   const assetsQuery = useQuery({
     queryKey: ADMIN_QUERY_KEYS.assets,
@@ -359,10 +378,6 @@ export function AssetsPage() {
       <div className="page-header-row">
         <div>
           <h1 className="page-title">Assets &amp; Pricing</h1>
-          <p className="page-subtitle">
-            Edit asset names, photos, prices, price composition, descriptions,
-            and pause or resume trading
-          </p>
         </div>
         <button
           type="button"
@@ -398,7 +413,10 @@ export function AssetsPage() {
                 </tr>
               </thead>
               <tbody>
-                {assets.map((asset) => (
+                {assets.map((asset, index) => {
+                  const isMenuOpen = openMenuAssetId === asset.id;
+                  const openUpward = index >= Math.max(0, assets.length - 2);
+                  return (
                   <tr key={asset.id}>
                     <td>
                       <div
@@ -452,35 +470,61 @@ export function AssetsPage() {
                       <div className="inline-actions">
                         <button
                           type="button"
-                          className="btn-secondary"
+                          className="btn-secondary btn-sm"
                           onClick={() => openEditModal(asset)}
                         >
                           Edit
                         </button>
-                        <button
-                          type="button"
-                          className="btn-secondary"
-                          onClick={() => {
-                            setPriceTarget(asset);
-                            setNewPriceNaira(
-                              String(Math.round(asset.unitPriceKobo / 100)),
-                            );
-                            setPriceReason('');
-                          }}
-                        >
-                          Price
-                        </button>
-                        <button
-                          type="button"
-                          className={`btn-secondary ${asset.isActive ? 'btn-danger' : ''}`}
-                          onClick={() => toggleActiveMutation.mutate(asset)}
-                        >
-                          {asset.isActive ? 'Pause' : 'Resume'}
-                        </button>
+                        <div className="row-menu-wrapper">
+                          <button
+                            type="button"
+                            className="row-menu-trigger"
+                            aria-label={`More actions for ${asset.name}`}
+                            aria-expanded={isMenuOpen}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setOpenMenuAssetId(isMenuOpen ? null : asset.id);
+                            }}
+                          >
+                            <MoreHorizontal size={15} />
+                          </button>
+                          {isMenuOpen ? (
+                            <div
+                              className={`row-menu-popover ${openUpward ? 'row-menu-popover-up' : ''}`}
+                              onClick={(event) => event.stopPropagation()}
+                            >
+                              <button
+                                type="button"
+                                className="row-menu-item"
+                                onClick={() => {
+                                  setOpenMenuAssetId(null);
+                                  setPriceTarget(asset);
+                                  setNewPriceNaira(
+                                    String(Math.round(asset.unitPriceKobo / 100)),
+                                  );
+                                  setPriceReason('');
+                                }}
+                              >
+                                Update Price
+                              </button>
+                              <button
+                                type="button"
+                                className={`row-menu-item ${asset.isActive ? 'row-menu-item-danger' : ''}`}
+                                onClick={() => {
+                                  setOpenMenuAssetId(null);
+                                  toggleActiveMutation.mutate(asset);
+                                }}
+                              >
+                                {asset.isActive ? 'Pause' : 'Resume'}
+                              </button>
+                            </div>
+                          ) : null}
+                        </div>
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -489,7 +533,6 @@ export function AssetsPage() {
 
       <ModalDialog
         title={`Edit Asset: ${editTarget?.name ?? ''}`}
-        subtitle="Changes sync directly to the Asset Detail screen on mobile and web"
         open={editTarget !== null}
         onClose={() => setEditTarget(null)}
       >

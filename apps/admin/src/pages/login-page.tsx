@@ -89,9 +89,6 @@ export function LoginPage({ restrictedUser, onSignOut }: LoginPageProps) {
           <h1 className="page-title" style={{ fontSize: 20 }}>
             Sign in to Operations
           </h1>
-          <p className="page-subtitle">
-            Manage assets, live prices, farm updates, orders, and payouts.
-          </p>
         </div>
 
         {errorMessage ? <div className="error-banner">{errorMessage}</div> : null}

@@ -107,9 +107,6 @@ export function OverviewPage({
       <div className="page-header-row">
         <div>
           <h1 className="page-title">Overview</h1>
-          <p className="page-subtitle">
-            Live platform metrics and farm operations queue
-          </p>
         </div>
       </div>
 
@@ -133,9 +130,9 @@ export function OverviewPage({
               ? formatNairaCompact(overview.systemWalletBalanceKobo ?? 0)
               : overview.pendingKycCount}
           </strong>
-          <span className="kpi-delta">
-            {isMainAdmin ? 'Agrochord treasury' : 'Awaiting admin review'}
-          </span>
+          {isMainAdmin ? null : (
+            <span className="kpi-delta">Awaiting review</span>
+          )}
         </article>
 
         <article className="kpi-card">
@@ -143,7 +140,6 @@ export function OverviewPage({
           <strong className="kpi-value tabular-nums">
             {overview.activeHoldingsCount.toLocaleString('en-NG')}
           </strong>
-          <span className="kpi-delta">Across all users</span>
         </article>
 
         <article className="kpi-card">
@@ -163,7 +159,6 @@ export function OverviewPage({
           <div className="card-header">
             <div>
               <h2 className="card-title">Users Portfolio Breakdown</h2>
-              <p className="card-subtitle">Active investments across all users</p>
             </div>
           </div>
 
@@ -282,9 +277,6 @@ export function OverviewPage({
           <article className="quick-actions-card">
             <div>
               <h2 className="card-title">Quick Actions</h2>
-              <p className="card-subtitle">
-                Edit assets, adjust prices, or manage investor orders.
-              </p>
             </div>
             <button
               type="button"
@@ -321,9 +313,6 @@ export function OverviewPage({
         <div className="card-header">
           <div>
             <h2 className="card-title">Pending Fulfillment Queue</h2>
-            <p className="card-subtitle">
-              Active processing and delivery requests needing action
-            </p>
           </div>
           <button
             type="button"
@@ -376,7 +365,7 @@ export function OverviewPage({
                       <td>
                         <button
                           type="button"
-                          className="btn-secondary"
+                          className="btn-secondary btn-sm"
                           onClick={() => onAdvanceOrder(order.id, nextStatus)}
                         >
                           {formatStatusLabel(nextStatus)}

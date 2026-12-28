@@ -22,9 +22,6 @@ export function AuditLogPage() {
       <div className="page-header-row">
         <div>
           <h1 className="page-title">Audit Log</h1>
-          <p className="page-subtitle">
-            Complete history of admin and farm operator actions
-          </p>
         </div>
       </div>
 

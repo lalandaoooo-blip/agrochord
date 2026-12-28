@@ -75,10 +75,6 @@ export function YieldsPage() {
       <div className="page-header-row">
         <div>
           <h1 className="page-title">Yield Payouts</h1>
-          <p className="page-subtitle">
-            Credit recurring returns for Layer Hens, Oil Palm, Cashew, and any
-            yield-producing asset
-          </p>
         </div>
       </div>
 

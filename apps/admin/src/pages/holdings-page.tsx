@@ -54,9 +54,6 @@ export function HoldingsPage() {
       <div className="page-header-row">
         <div>
           <h1 className="page-title">Holdings</h1>
-          <p className="page-subtitle">
-            Monitor active investor positions and mark ready batches as matured
-          </p>
         </div>
       </div>
 
@@ -124,7 +121,7 @@ export function HoldingsPage() {
                         {holding.status === HoldingStatus.ACTIVE_GROWING ? (
                           <button
                             type="button"
-                            className="btn-secondary"
+                            className="btn-secondary btn-sm"
                             disabled={statusMutation.isPending}
                             onClick={() =>
                               statusMutation.mutate({

@@ -75,9 +75,6 @@ export function OrdersPage() {
       <div className="page-header-row">
         <div>
           <h1 className="page-title">Fulfillment Orders</h1>
-          <p className="page-subtitle">
-            Advance processing and physical delivery requests through completion
-          </p>
         </div>
       </div>
 
@@ -149,7 +146,7 @@ export function OrdersPage() {
                     <td>
                       <button
                         type="button"
-                        className="btn-secondary"
+                        className="btn-secondary btn-sm"
                         onClick={() => {
                           setTargetOrder(order);
                           setNextStatus(

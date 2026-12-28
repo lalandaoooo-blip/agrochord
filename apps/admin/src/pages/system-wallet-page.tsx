@@ -34,9 +34,6 @@ export function SystemWalletPage() {
       <div className="page-header-row">
         <div>
           <h1 className="page-title">System Wallet</h1>
-          <p className="page-subtitle">
-            Agrochord treasury account ({wallet.accountCode}) and ledger history
-          </p>
         </div>
       </div>
 
@@ -46,16 +43,12 @@ export function SystemWalletPage() {
           <strong className="kpi-value tabular-nums">
             {formatNairaFull(wallet.availableBalanceKobo)}
           </strong>
-          <span className="kpi-delta kpi-delta-positive">
-            Live platform treasury
-          </span>
         </article>
         <article className="kpi-card">
           <span className="kpi-label">Locked Balance</span>
           <strong className="kpi-value tabular-nums">
             {formatNairaFull(wallet.lockedBalanceKobo)}
           </strong>
-          <span className="kpi-delta">Reserved in active settlements</span>
         </article>
       </section>
 
@@ -63,9 +56,6 @@ export function SystemWalletPage() {
         <div className="card-header">
           <div>
             <h2 className="card-title">Recent System Transactions</h2>
-            <p className="card-subtitle">
-              Latest fees, settlements, and treasury entries
-            </p>
           </div>
         </div>
 
